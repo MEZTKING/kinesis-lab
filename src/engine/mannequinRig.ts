@@ -7,6 +7,7 @@ export interface RigOverlayOptions {
   showComPlumb: boolean;
   showTrails: boolean;
   showSkeleton: boolean;
+  showClayMode: boolean;
   showViolationGlow: boolean;
 }
 
@@ -41,7 +42,7 @@ const TRAIL_POINTS = 54;
  * Precision sculpted 3D anatomical humanoid mannequin with live biomechanical overlays:
  * - Articulated pelvis, ribcage, head with gaze horizon, thighs, shins, heel/toe feet,
  *   and hands with thumb + curling fingers so wrist deviation and follow-through are crystal clear.
- * - Live ground contact IK rings, CoM plumb laser, motion trails, and joint-limit breach glow.
+ * - Live ground contact IK rings, CoM plumb laser, motion trails, clay silhouette mode, and joint-limit breach glow.
  */
 export class MannequinRig {
   readonly group: THREE.Group;
@@ -52,7 +53,8 @@ export class MannequinRig {
   private readonly jointMeshes: Map<string, THREE.Mesh> = new Map();
   private readonly defaultJointMat: THREE.MeshStandardMaterial;
   private readonly breachJointMat: THREE.MeshStandardMaterial;
-  private readonly bodyMeshes: THREE.Object3D[] = [];
+  private readonly clayMat: THREE.MeshStandardMaterial;
+  private readonly bodyMeshes: Array<{ mesh: THREE.Mesh; baseMat: THREE.Material }> = [];
   private readonly skeletonGroup: THREE.Group;
 
   // Overlays
@@ -118,6 +120,11 @@ export class MannequinRig {
       roughness: 0.28,
       metalness: 0.35,
     });
+    this.clayMat = new THREE.MeshStandardMaterial({
+      color: 0xc2c6cc,
+      roughness: 0.84,
+      metalness: 0.02,
+    });
 
     // Helper for casting/receiving shadows
     const makeMesh = (
@@ -133,7 +140,7 @@ export class MannequinRig {
       if (isJoint) {
         this.jointMeshes.set(name, m);
       } else {
-        this.bodyMeshes.push(m);
+        this.bodyMeshes.push({ mesh: m, baseMat: mat });
       }
       return m;
     };
@@ -570,7 +577,11 @@ export class MannequinRig {
       }
     }
     for (const [jointName, mesh] of this.jointMeshes.entries()) {
-      mesh.material = breachedJoints.has(jointName) ? this.breachJointMat : this.defaultJointMat;
+      if (breachedJoints.has(jointName)) {
+        mesh.material = this.breachJointMat;
+      } else {
+        mesh.material = overlays.showClayMode ? this.clayMat : this.defaultJointMat;
+      }
     }
 
     // -----------------------------------------------------------------------
@@ -598,10 +609,11 @@ export class MannequinRig {
     }
 
     // -----------------------------------------------------------------------
-    // X-Ray Skeleton Mode
+    // Clay Silhouette Check & X-Ray Skeleton Mode
     // -----------------------------------------------------------------------
-    for (const obj of this.bodyMeshes) {
-      obj.visible = !overlays.showSkeleton;
+    for (const entry of this.bodyMeshes) {
+      entry.mesh.visible = !overlays.showSkeleton;
+      entry.mesh.material = overlays.showClayMode ? this.clayMat : entry.baseMat;
     }
     this.skeletonGroup.visible = overlays.showSkeleton;
     if (overlays.showSkeleton) {

@@ -17,7 +17,7 @@ import type {
 } from './biomechanics/types.ts';
 import type { RigOverlayOptions } from './engine/mannequinRig.ts';
 import { loadAndRetargetGLB } from './engine/glbRetargeter.ts';
-import { StudioViewport, type CameraPreset } from './engine/studioViewport.ts';
+import { StudioViewport, type CameraPreset, type ViewportMode } from './engine/studioViewport.ts';
 import { compileBiomechanicalAIPrompt, type TargetPlatform } from './export/promptCompiler.ts';
 import {
   exportAnimatedGLB,
@@ -26,6 +26,15 @@ import {
   exportQAReportMarkdown,
 } from './export/exporters.ts';
 import { renderArmPhaseSVG } from './ui/phaseChart.ts';
+import { CATEGORY_LABELS } from './hub/builtinTechniques.ts';
+import { TechniqueStore } from './hub/techniqueStore.ts';
+import { fetchGitHubTechniqueDraft } from './hub/githubFetcher.ts';
+import type {
+  TechniqueCategory,
+  TechniqueDefinition,
+  TechniqueStage,
+  ViewportVisualStyle,
+} from './hub/types.ts';
 
 interface SliderConfig<K extends keyof GaitParams> {
   key: K;
@@ -38,6 +47,13 @@ interface SliderConfig<K extends keyof GaitParams> {
 }
 
 class KinesisStudioApp {
+  private readonly store = new TechniqueStore();
+  private activeTechnique: TechniqueDefinition;
+  private activeCategoryFilter: 'all' | TechniqueCategory = 'all';
+  private searchQuery = '';
+  private currentView: 'hub' | 'studio' = 'hub';
+  private refArtObjectUrl: string | null = null;
+
   private preset: BiomechanicsPreset = BIOMECHANICS_PRESETS[0];
   private params: GaitParams = clonePresetParams(this.preset);
   private overlays: RigOverlayOptions = {
@@ -45,10 +61,12 @@ class KinesisStudioApp {
     showComPlumb: true,
     showTrails: false,
     showSkeleton: false,
+    showClayMode: false,
     showViolationGlow: true,
   };
 
-  private viewport: StudioViewport;
+  private viewport: StudioViewport | null = null;
+  private studioInitialized = false;
   private isPlaying = true;
   private playbackSpeed = 1.0;
   private phase = 0;
@@ -61,27 +79,23 @@ class KinesisStudioApp {
   private toastTimer: number | null = null;
 
   constructor() {
-    const mount = document.getElementById('canvas-mount')!;
-    this.viewport = new StudioViewport(mount);
+    const initialList = this.store.getAll();
+    this.activeTechnique = initialList[0];
 
     this.properAudit = runAutomatedQAAudit(this.params, 'biomechanical');
     this.naiveAudit = runAutomatedQAAudit(this.params, 'naive');
 
-    this.initPresetDropdown();
-    this.buildSliders();
-    this.buildLimitsPanel();
-    this.bindControls();
-    this.bindDragAndDrop();
+    this.bindHubControls();
+    this.bindModalControls();
+    this.renderHub();
 
-    this.renderResearchBrief();
-    this.renderDerivedMetrics();
-    this.renderGaitPhaseTracks();
-    this.renderQAAudit();
-    this.refreshPromptOutput();
-
-    window.addEventListener('resize', () => this.viewport.resize());
+    window.addEventListener('resize', () => this.viewport?.resize());
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)) {
+      if (this.currentView !== 'studio') return;
+      if (
+        e.code === 'Space' &&
+        !['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)
+      ) {
         e.preventDefault();
         this.togglePlayback();
       }
@@ -90,6 +104,451 @@ class KinesisStudioApp {
     requestAnimationFrame((ts) => this.loop(ts));
   }
 
+  // =========================================================================
+  // TECHNIQUE HUB LANDING VIEW & MODAL
+  // =========================================================================
+  private bindHubControls(): void {
+    document.getElementById('btn-hub-launch')!.addEventListener('click', () => {
+      this.openStudioWithTechnique(this.activeTechnique);
+    });
+
+    document.getElementById('btn-hub-add')!.addEventListener('click', () => {
+      this.openTechniqueModal(null);
+    });
+
+    document.getElementById('btn-hub-restore')!.addEventListener('click', () => {
+      this.store.restoreAllBuiltIns();
+      this.renderHub();
+      this.showToast('Restored all built-in modeling & animation techniques');
+    });
+
+    document.getElementById('btn-hub-export-json')!.addEventListener('click', () => {
+      const json = this.store.exportJSON();
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'kinesis-lab-techniques.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      this.showToast('Exported Technique Pack (.json)');
+    });
+
+    const importInput = document.getElementById('hub-import-json-input') as HTMLInputElement;
+    document.getElementById('btn-hub-import-json')!.addEventListener('click', () => importInput.click());
+    importInput.addEventListener('change', async () => {
+      const file = importInput.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const count = this.store.importJSON(text);
+        this.renderHub();
+        this.showToast(`Imported ${count} technique${count === 1 ? '' : 's'} into Hub`);
+      } catch (err) {
+        this.showToast(`Import failed: ${(err as Error).message}`);
+      }
+      importInput.value = '';
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('.filter-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.activeCategoryFilter = btn.dataset.cat as 'all' | TechniqueCategory;
+        this.renderHub();
+      });
+    });
+
+    const searchInput = document.getElementById('hub-search-input') as HTMLInputElement;
+    searchInput.addEventListener('input', () => {
+      this.searchQuery = searchInput.value.trim().toLowerCase();
+      this.renderHub();
+    });
+  }
+
+  private renderHub(): void {
+    const allWithHidden = this.store.getAll(true);
+    const visibleAll = allWithHidden.filter((t) => !t.hidden);
+    const hiddenCount = allWithHidden.length - visibleAll.length;
+
+    document.getElementById('btn-hub-restore')!.classList.toggle('hidden', hiddenCount === 0);
+
+    if (!visibleAll.some((t) => t.id === this.activeTechnique?.id) && visibleAll.length > 0) {
+      this.activeTechnique = visibleAll[0];
+    }
+
+    const customCount = visibleAll.filter((t) => !t.isBuiltIn).length;
+    document.getElementById('hub-stats')!.innerHTML = `
+      <span class="hub-stat-pill">${visibleAll.length} Active</span>
+      <span class="hub-stat-pill">${customCount} Custom</span>
+    `;
+
+    const filtered = visibleAll.filter((t) => {
+      if (this.activeCategoryFilter !== 'all' && t.category !== this.activeCategoryFilter) {
+        return false;
+      }
+      if (!this.searchQuery) return true;
+      const hay = `${t.name} ${t.subtitle} ${t.summary} ${t.sourceLabel} ${t.tags.join(' ')}`.toLowerCase();
+      return hay.includes(this.searchQuery);
+    });
+
+    const grid = document.getElementById('hub-cards-grid')!;
+    grid.innerHTML = '';
+
+    if (filtered.length === 0) {
+      grid.innerHTML = `
+        <div class="hub-empty">
+          <p>No modeling or animation techniques match your filter.</p>
+          <button id="btn-empty-add" class="btn-primary" type="button">+ Add Custom Technique</button>
+        </div>
+      `;
+      document.getElementById('btn-empty-add')!.addEventListener('click', () => this.openTechniqueModal(null));
+      return;
+    }
+
+    for (const tech of filtered) {
+      const card = document.createElement('article');
+      card.className = `tech-card ${tech.id === this.activeTechnique?.id ? 'selected' : ''}`;
+      const sourceMarkup = tech.sourceUrl
+        ? `<a class="tech-source-link" href="${tech.sourceUrl}" target="_blank" rel="noopener noreferrer">${tech.sourceLabel} ↗</a>`
+        : `<span class="tech-source-link">${tech.sourceLabel}</span>`;
+
+      card.innerHTML = `
+        <div class="tech-card-top">
+          <span class="tech-cat-badge ${tech.category}">${CATEGORY_LABELS[tech.category]}</span>
+          ${sourceMarkup}
+        </div>
+        <div class="tech-card-title">
+          <h3>${this.escapeHtml(tech.name)}</h3>
+          <div class="tech-card-subtitle">${this.escapeHtml(tech.subtitle)}</div>
+        </div>
+        <p class="tech-card-summary">${this.escapeHtml(tech.summary)}</p>
+        <div class="tech-card-tags">
+          ${tech.tags.map((tg) => `<span class="tech-tag">${this.escapeHtml(tg)}</span>`).join('')}
+        </div>
+        <div class="tech-card-meta mono">
+          <span>${tech.principles.length} rules</span>
+          <span>${tech.stages.length} stages</span>
+          <span>${tech.studioDefaults.viewportMode.toUpperCase()} · ${tech.studioDefaults.visualStyle.toUpperCase()} · ${tech.studioDefaults.cameraPreset.toUpperCase()}</span>
+        </div>
+        <div class="tech-card-actions">
+          <button class="btn-primary btn-open-tech" type="button">Open in Studio</button>
+          <button class="btn-secondary btn-edit-tech" type="button">Edit</button>
+          <span class="spacer"></span>
+          <button class="btn-ghost btn-remove-tech" type="button">${tech.isBuiltIn ? 'Hide' : 'Delete'}</button>
+        </div>
+      `;
+
+      card.querySelector('.btn-open-tech')!.addEventListener('click', () => {
+        this.openStudioWithTechnique(tech);
+      });
+      card.querySelector('.btn-edit-tech')!.addEventListener('click', () => {
+        this.openTechniqueModal(tech);
+      });
+      card.querySelector('.btn-remove-tech')!.addEventListener('click', () => {
+        const res = this.store.removeOrHide(tech.id);
+        this.renderHub();
+        this.showToast(
+          res === 'hidden'
+            ? `Hid "${tech.name}" (click Restore Hidden anytime)`
+            : `Deleted custom technique "${tech.name}"`,
+        );
+      });
+
+      grid.appendChild(card);
+    }
+  }
+
+  private bindModalControls(): void {
+    const modal = document.getElementById('technique-modal')!;
+    const closeModal = () => modal.classList.add('hidden');
+
+    document.getElementById('btn-modal-close')!.addEventListener('click', closeModal);
+    document.getElementById('btn-modal-cancel')!.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    // 1-Click GitHub Repository Importer
+    const ghStatus = document.getElementById('modal-gh-status')!;
+    document.getElementById('btn-modal-fetch-gh')!.addEventListener('click', async () => {
+      const urlInput = (document.getElementById('modal-gh-url') as HTMLInputElement).value;
+      ghStatus.className = 'gh-status';
+      ghStatus.textContent = 'Fetching repository metadata and README from GitHub...';
+      ghStatus.classList.remove('hidden');
+
+      try {
+        const draft = await fetchGitHubTechniqueDraft(urlInput);
+        (document.getElementById('form-tech-name') as HTMLInputElement).value = draft.name;
+        (document.getElementById('form-tech-subtitle') as HTMLInputElement).value = draft.subtitle;
+        (document.getElementById('form-tech-category') as HTMLSelectElement).value = draft.category;
+        (document.getElementById('form-tech-source-label') as HTMLInputElement).value = draft.sourceLabel;
+        (document.getElementById('form-tech-source-url') as HTMLInputElement).value = draft.sourceUrl;
+        (document.getElementById('form-tech-install') as HTMLInputElement).value = draft.installCommand;
+        (document.getElementById('form-tech-summary') as HTMLTextAreaElement).value = draft.summary;
+        (document.getElementById('form-tech-tags') as HTMLInputElement).value = draft.tags.join(', ');
+        (document.getElementById('form-tech-principles') as HTMLTextAreaElement).value = draft.principles.join('\n');
+        (document.getElementById('form-tech-stages') as HTMLTextAreaElement).value = draft.stages
+          .map((s) => `${s.title} | ${s.action} | ${s.passCriteria}`)
+          .join('\n');
+        (document.getElementById('form-tech-qa') as HTMLTextAreaElement).value = draft.qaChecklist.join('\n');
+
+        ghStatus.textContent = `Imported ${draft.sourceLabel} (${draft.principles.length} rules, ${draft.stages.length} stages). Review and save below.`;
+      } catch (err) {
+        ghStatus.className = 'gh-status error';
+        ghStatus.textContent = `${(err as Error).message} You can still fill in the fields manually below.`;
+      }
+    });
+
+    const saveFromForm = (launchAfter: boolean) => {
+      const form = document.getElementById('technique-form') as HTMLFormElement;
+      if (!form.reportValidity()) return;
+
+      const existingId = (document.getElementById('form-tech-id') as HTMLInputElement).value.trim();
+      const existing = existingId ? this.store.getById(existingId) : undefined;
+
+      const name = (document.getElementById('form-tech-name') as HTMLInputElement).value.trim();
+      const category = (document.getElementById('form-tech-category') as HTMLSelectElement).value as TechniqueCategory;
+      const subtitle =
+        (document.getElementById('form-tech-subtitle') as HTMLInputElement).value.trim() ||
+        'Custom 3D Modeling / Animation Technique';
+      const sourceLabel =
+        (document.getElementById('form-tech-source-label') as HTMLInputElement).value.trim() || 'Custom Playbook';
+      const sourceUrl = (document.getElementById('form-tech-source-url') as HTMLInputElement).value.trim() || undefined;
+      const installCommand = (document.getElementById('form-tech-install') as HTMLInputElement).value.trim() || undefined;
+      const summary = (document.getElementById('form-tech-summary') as HTMLTextAreaElement).value.trim();
+      const tags = (document.getElementById('form-tech-tags') as HTMLInputElement).value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const principles = (document.getElementById('form-tech-principles') as HTMLTextAreaElement).value
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const stages: TechniqueStage[] = (document.getElementById('form-tech-stages') as HTMLTextAreaElement).value
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line, i) => {
+          const [title, action, passCriteria] = line.split('|').map((s) => s.trim());
+          return {
+            title: title || `Stage ${i + 1}`,
+            action: action || title || 'Execute stage task.',
+            passCriteria: passCriteria || 'Visual and technical review passed.',
+          };
+        });
+
+      const qaChecklist = (document.getElementById('form-tech-qa') as HTMLTextAreaElement).value
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const saved = this.store.upsert({
+        id: existingId || `custom-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`,
+        name,
+        subtitle,
+        category,
+        sourceLabel,
+        sourceUrl,
+        installCommand,
+        summary,
+        tags: tags.length > 0 ? tags : ['Custom'],
+        principles: principles.length > 0 ? principles : ['Follow documented technique rules before final export.'],
+        stages:
+          stages.length > 0
+            ? stages
+            : [{ title: '1. Static & Motion Check', action: summary, passCriteria: 'Verified across cardinal angles.' }],
+        qaChecklist: qaChecklist.length > 0 ? qaChecklist : ['Multi-angle visual check passed'],
+        studioDefaults: {
+          viewportMode: (document.getElementById('form-def-mode') as HTMLSelectElement).value as ViewportMode,
+          cameraPreset: (document.getElementById('form-def-cam') as HTMLSelectElement).value as CameraPreset,
+          visualStyle: (document.getElementById('form-def-style') as HTMLSelectElement).value as ViewportVisualStyle,
+          gaitPreset: existing?.studioDefaults.gaitPreset ?? 'natural-walk',
+          startPaused: (document.getElementById('form-def-paused') as HTMLInputElement).checked,
+          enableArtOverlayHint: category === 'character-modeling',
+        },
+        isBuiltIn: existing?.isBuiltIn ?? false,
+        createdAt: existing?.createdAt ?? new Date().toISOString(),
+      });
+
+      this.activeTechnique = saved;
+      closeModal();
+      this.renderHub();
+      this.showToast(`Saved technique "${saved.name}"`);
+
+      if (launchAfter) {
+        this.openStudioWithTechnique(saved);
+      }
+    };
+
+    document.getElementById('technique-form')!.addEventListener('submit', (e) => {
+      e.preventDefault();
+      saveFromForm(false);
+    });
+    document.getElementById('btn-modal-save-open')!.addEventListener('click', () => {
+      saveFromForm(true);
+    });
+  }
+
+  private openTechniqueModal(existing: TechniqueDefinition | null): void {
+    const modal = document.getElementById('technique-modal')!;
+    const title = document.getElementById('modal-title')!;
+    const ghStatus = document.getElementById('modal-gh-status')!;
+    ghStatus.classList.add('hidden');
+    (document.getElementById('modal-gh-url') as HTMLInputElement).value = existing?.sourceUrl ?? '';
+
+    title.textContent = existing ? `Edit Technique — ${existing.name}` : 'Add 3D Modeling / Animation Technique';
+    (document.getElementById('form-tech-id') as HTMLInputElement).value = existing?.id ?? '';
+    (document.getElementById('form-tech-name') as HTMLInputElement).value = existing?.name ?? '';
+    (document.getElementById('form-tech-category') as HTMLSelectElement).value =
+      existing?.category ?? 'character-modeling';
+    (document.getElementById('form-tech-subtitle') as HTMLInputElement).value = existing?.subtitle ?? '';
+    (document.getElementById('form-tech-tags') as HTMLInputElement).value = existing?.tags.join(', ') ?? '';
+    (document.getElementById('form-tech-source-label') as HTMLInputElement).value = existing?.sourceLabel ?? '';
+    (document.getElementById('form-tech-source-url') as HTMLInputElement).value = existing?.sourceUrl ?? '';
+    (document.getElementById('form-tech-install') as HTMLInputElement).value = existing?.installCommand ?? '';
+    (document.getElementById('form-tech-summary') as HTMLTextAreaElement).value = existing?.summary ?? '';
+    (document.getElementById('form-def-mode') as HTMLSelectElement).value =
+      existing?.studioDefaults.viewportMode ?? 'single';
+    (document.getElementById('form-def-cam') as HTMLSelectElement).value =
+      existing?.studioDefaults.cameraPreset ?? 'front';
+    (document.getElementById('form-def-style') as HTMLSelectElement).value =
+      existing?.studioDefaults.visualStyle ?? 'clay';
+    (document.getElementById('form-def-paused') as HTMLInputElement).checked =
+      existing?.studioDefaults.startPaused ?? true;
+    (document.getElementById('form-tech-principles') as HTMLTextAreaElement).value =
+      existing?.principles.join('\n') ?? '';
+    (document.getElementById('form-tech-stages') as HTMLTextAreaElement).value =
+      existing?.stages.map((s) => `${s.title} | ${s.action} | ${s.passCriteria}`).join('\n') ?? '';
+    (document.getElementById('form-tech-qa') as HTMLTextAreaElement).value =
+      existing?.qaChecklist.join('\n') ?? '';
+
+    modal.classList.remove('hidden');
+  }
+
+  // =========================================================================
+  // HUB <-> STUDIO NAVIGATION
+  // =========================================================================
+  private openStudioWithTechnique(tech: TechniqueDefinition): void {
+    this.activeTechnique = tech;
+    this.currentView = 'studio';
+
+    document.getElementById('hub-view')!.classList.add('hidden');
+    document.getElementById('studio-view')!.classList.remove('hidden');
+
+    if (!this.studioInitialized) {
+      this.initStudioOnce();
+    }
+
+    // Apply technique studio defaults cleanly
+    const def = tech.studioDefaults;
+    this.setViewportLayoutMode(def.viewportMode);
+    this.applyPreset(def.gaitPreset, true);
+    this.selectCameraPreset(def.cameraPreset);
+
+    this.overlays.showClayMode = def.visualStyle === 'clay';
+    this.overlays.showSkeleton = def.visualStyle === 'xray';
+    document.getElementById('toggle-clay')!.classList.toggle('active', this.overlays.showClayMode);
+    document.getElementById('toggle-skeleton')!.classList.toggle('active', this.overlays.showSkeleton);
+
+    this.setPlaying(!def.startPaused);
+    this.renderPlaybookPanel();
+    this.refreshPromptOutput();
+
+    // Open Playbook tab for modeling/refinement techniques, Biomech tab for pure animation
+    this.switchInspectorTab(tech.id === 'biomech-7-tip-locomotion' ? 'biomech' : 'playbook');
+
+    this.viewport?.resize();
+    this.showToast(`Loaded "${tech.name}" in Studio`);
+  }
+
+  private returnToHub(): void {
+    this.currentView = 'hub';
+    document.getElementById('studio-view')!.classList.add('hidden');
+    document.getElementById('hub-view')!.classList.remove('hidden');
+    this.renderHub();
+  }
+
+  private initStudioOnce(): void {
+    this.studioInitialized = true;
+    const mount = document.getElementById('canvas-mount')!;
+    this.viewport = new StudioViewport(mount);
+
+    this.initPresetDropdown();
+    this.buildSliders();
+    this.buildLimitsPanel();
+    this.bindStudioControls();
+    this.bindDragAndDrop();
+
+    this.renderResearchBrief();
+    this.renderDerivedMetrics();
+    this.renderGaitPhaseTracks();
+    this.renderQAAudit();
+    this.refreshPromptOutput();
+  }
+
+  private renderPlaybookPanel(): void {
+    const t = this.activeTechnique;
+    document.getElementById('studio-tech-name')!.textContent = t.name;
+    document.getElementById('playbook-title')!.textContent = t.name;
+
+    const sourceLink = t.sourceUrl
+      ? `<a class="tech-source-link" href="${t.sourceUrl}" target="_blank" rel="noopener noreferrer">${this.escapeHtml(t.sourceLabel)} ↗</a>`
+      : `<span>${this.escapeHtml(t.sourceLabel)}</span>`;
+
+    const installRow = t.installCommand
+      ? `<div class="playbook-install mono"><span>${this.escapeHtml(t.installCommand)}</span><button id="btn-copy-install" class="link-btn" type="button">Copy</button></div>`
+      : '';
+
+    document.getElementById('playbook-meta')!.innerHTML = `
+      <div>${this.escapeHtml(t.summary)}</div>
+      <div>Source: ${sourceLink}</div>
+      ${installRow}
+    `;
+
+    document.getElementById('btn-copy-install')?.addEventListener('click', async () => {
+      if (!t.installCommand) return;
+      try {
+        await navigator.clipboard.writeText(t.installCommand);
+        this.showToast(`Copied: ${t.installCommand}`);
+      } catch {
+        this.showToast(t.installCommand);
+      }
+    });
+
+    document.getElementById('playbook-principles')!.innerHTML = t.principles
+      .map((p) => `<li>${this.escapeHtml(p)}</li>`)
+      .join('');
+
+    document.getElementById('playbook-stages')!.innerHTML = t.stages
+      .map(
+        (s) => `
+      <div class="stage-item">
+        <strong>${this.escapeHtml(s.title)}</strong>
+        <p>${this.escapeHtml(s.action)}</p>
+        <div class="stage-pass mono">Pass: ${this.escapeHtml(s.passCriteria)}</div>
+      </div>`,
+      )
+      .join('');
+
+    document.getElementById('playbook-checklist')!.innerHTML = t.qaChecklist
+      .map(
+        (item) => `
+      <label class="check-item">
+        <input type="checkbox" />
+        <span>${this.escapeHtml(item)}</span>
+      </label>`,
+      )
+      .join('');
+  }
+
+  // =========================================================================
+  // STUDIO CONTROLS, BIOMECHANICS, LIMITS, QA & EXPORTS
+  // =========================================================================
   private initPresetDropdown(): void {
     const select = document.getElementById('preset-select') as HTMLSelectElement;
     select.innerHTML = BIOMECHANICS_PRESETS.map(
@@ -97,18 +556,22 @@ class KinesisStudioApp {
     ).join('');
     select.value = this.preset.id;
     select.addEventListener('change', () => {
-      this.applyPreset(select.value as GaitPresetId);
+      this.applyPreset(select.value as GaitPresetId, false);
     });
   }
 
-  private applyPreset(id: GaitPresetId): void {
+  private applyPreset(id: GaitPresetId, silent = false): void {
     this.preset = getPresetById(id);
     this.params = clonePresetParams(this.preset);
-    this.viewport.clearTrails();
+    const select = document.getElementById('preset-select') as HTMLSelectElement | null;
+    if (select) select.value = id;
+    this.viewport?.clearTrails();
     this.syncAllInputsFromParams();
     this.renderResearchBrief();
     this.onParamsChanged();
-    this.showToast(`Loaded preset: ${this.preset.name}`);
+    if (!silent) {
+      this.showToast(`Loaded preset: ${this.preset.name}`);
+    }
   }
 
   private buildSliders(): void {
@@ -254,8 +717,10 @@ class KinesisStudioApp {
       }
     });
 
-    (document.getElementById('ctrl-use-ik') as HTMLInputElement).checked = this.params.useFootPlantIK;
-    (document.getElementById('ctrl-limits-enabled') as HTMLInputElement).checked = this.params.limits.enabled;
+    const ikEl = document.getElementById('ctrl-use-ik') as HTMLInputElement | null;
+    if (ikEl) ikEl.checked = this.params.useFootPlantIK;
+    const limEl = document.getElementById('ctrl-limits-enabled') as HTMLInputElement | null;
+    if (limEl) limEl.checked = this.params.limits.enabled;
 
     for (const desc of JOINT_LIMIT_DESCRIPTORS) {
       const lim = this.params.limits[desc.key];
@@ -266,71 +731,109 @@ class KinesisStudioApp {
     }
   }
 
-  private bindControls(): void {
-    // Viewport Mode (Split vs Single)
-    const btnSplit = document.getElementById('btn-mode-split')!;
-    const btnSingle = document.getElementById('btn-mode-single')!;
-    const stage = document.getElementById('viewport-stage')!;
-    const divider = document.getElementById('split-divider')!;
-    const hudLeft = document.getElementById('hud-left')!;
-    const hudRightLabel = document.getElementById('hud-right-label')!;
-
-    const setMode = (mode: 'split' | 'single') => {
-      this.viewport.setViewportMode(mode);
-      btnSplit.classList.toggle('active', mode === 'split');
-      btnSingle.classList.toggle('active', mode === 'single');
-      stage.classList.toggle('single-mode', mode === 'single');
-      divider.classList.toggle('hidden', mode === 'single');
-      hudLeft.classList.toggle('hidden', mode === 'single');
-      hudRightLabel.textContent =
+  private setViewportLayoutMode(mode: ViewportMode): void {
+    this.viewport?.setViewportMode(mode);
+    document.getElementById('btn-mode-split')?.classList.toggle('active', mode === 'split');
+    document.getElementById('btn-mode-single')?.classList.toggle('active', mode === 'single');
+    document.getElementById('viewport-stage')?.classList.toggle('single-mode', mode === 'single');
+    document.getElementById('split-divider')?.classList.toggle('hidden', mode === 'single');
+    document.getElementById('hud-left')?.classList.toggle('hidden', mode === 'single');
+    const lbl = document.getElementById('hud-right-label');
+    if (lbl) {
+      lbl.textContent =
         mode === 'split'
           ? 'RIGHT · PROPER SETUP (7-TIP PIPELINE)'
-          : 'STUDIO · BIOMECHANICAL RIG (7-TIP PIPELINE)';
-    };
-    btnSplit.addEventListener('click', () => setMode('split'));
-    btnSingle.addEventListener('click', () => setMode('single'));
+          : `STUDIO · ${this.activeTechnique.name.toUpperCase()}`;
+    }
+  }
 
-    // Camera presets
+  private selectCameraPreset(preset: CameraPreset): void {
+    document.querySelectorAll<HTMLButtonElement>('.cam-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.cam === preset);
+    });
+    this.viewport?.setCameraPreset(preset);
+  }
+
+  private switchInspectorTab(tabId: string): void {
+    document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((btn) => {
+      const active = btn.dataset.tab === tabId;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    document.querySelectorAll<HTMLElement>('.inspector-panel').forEach((panel) => {
+      panel.classList.toggle('active', panel.id === `panel-${tabId}`);
+    });
+  }
+
+  private bindStudioControls(): void {
+    document.getElementById('btn-back-hub')!.addEventListener('click', () => this.returnToHub());
+    document.getElementById('btn-playbook-switch')!.addEventListener('click', () => this.returnToHub());
+
+    document.getElementById('btn-mode-split')!.addEventListener('click', () => this.setViewportLayoutMode('split'));
+    document.getElementById('btn-mode-single')!.addEventListener('click', () => this.setViewportLayoutMode('single'));
+
     document.querySelectorAll<HTMLButtonElement>('.cam-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.cam-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        this.viewport.setCameraPreset(btn.dataset.cam as CameraPreset);
-      });
+      btn.addEventListener('click', () => this.selectCameraPreset(btn.dataset.cam as CameraPreset));
     });
 
-    // Overlays
     const bindChip = (id: string, key: keyof RigOverlayOptions) => {
       const btn = document.getElementById(id)!;
       btn.addEventListener('click', () => {
         this.overlays[key] = !this.overlays[key];
         btn.classList.toggle('active', this.overlays[key]);
         if (key === 'showTrails' && !this.overlays[key]) {
-          this.viewport.clearTrails();
+          this.viewport?.clearTrails();
         }
       });
     };
+    bindChip('toggle-clay', 'showClayMode');
     bindChip('toggle-contacts', 'showFootContacts');
     bindChip('toggle-com', 'showComPlumb');
     bindChip('toggle-trails', 'showTrails');
     bindChip('toggle-skeleton', 'showSkeleton');
 
+    // Playbook quick buttons
+    document.getElementById('btn-pb-clay')!.addEventListener('click', () => {
+      this.overlays.showClayMode = !this.overlays.showClayMode;
+      document.getElementById('toggle-clay')!.classList.toggle('active', this.overlays.showClayMode);
+    });
+    document.getElementById('btn-pb-ref')!.addEventListener('click', () => {
+      (document.getElementById('ref-art-input') as HTMLInputElement).click();
+    });
+    document.getElementById('btn-pb-turnaround')!.addEventListener('click', () => {
+      this.setPlaying(false);
+      this.selectCameraPreset('front');
+    });
+
+    // Reference Artwork Overlay
+    const refInput = document.getElementById('ref-art-input') as HTMLInputElement;
+    document.getElementById('btn-ref-art')!.addEventListener('click', () => refInput.click());
+    refInput.addEventListener('change', () => {
+      const file = refInput.files?.[0];
+      if (file) this.loadReferenceArtFile(file);
+      refInput.value = '';
+    });
+    const refOpacity = document.getElementById('ref-art-opacity') as HTMLInputElement;
+    refOpacity.addEventListener('input', () => {
+      const pct = Number(refOpacity.value);
+      (document.getElementById('ref-art-img') as HTMLImageElement).style.opacity = String(pct / 100);
+      document.getElementById('ref-art-pct')!.textContent = `${pct}%`;
+    });
+    document.getElementById('btn-clear-ref-art')!.addEventListener('click', () => {
+      if (this.refArtObjectUrl) {
+        URL.revokeObjectURL(this.refArtObjectUrl);
+        this.refArtObjectUrl = null;
+      }
+      document.getElementById('ref-art-layer')!.classList.add('hidden');
+      document.getElementById('ref-art-controls')!.classList.add('hidden');
+    });
+
     // Inspector Tabs
-    const switchTab = (tabId: string) => {
-      document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((btn) => {
-        const active = btn.dataset.tab === tabId;
-        btn.classList.toggle('active', active);
-        btn.setAttribute('aria-selected', String(active));
-      });
-      document.querySelectorAll<HTMLElement>('.inspector-panel').forEach((panel) => {
-        panel.classList.toggle('active', panel.id === `panel-${tabId}`);
-      });
-    };
     document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab!));
+      btn.addEventListener('click', () => this.switchInspectorTab(btn.dataset.tab!));
     });
     document.getElementById('btn-quick-export')!.addEventListener('click', () => {
-      switchTab('export');
+      this.switchInspectorTab('export');
       this.refreshPromptOutput();
     });
 
@@ -344,7 +847,7 @@ class KinesisStudioApp {
       this.onParamsChanged();
     });
     document.getElementById('btn-reset-preset')!.addEventListener('click', () => {
-      this.applyPreset(this.preset.id);
+      this.applyPreset(this.preset.id, false);
     });
     document.getElementById('btn-rerun-qa')!.addEventListener('click', () => {
       this.onParamsChanged();
@@ -387,7 +890,7 @@ class KinesisStudioApp {
       fileInput.value = '';
     });
     document.getElementById('btn-clear-glb')!.addEventListener('click', () => {
-      this.viewport.attachCustomRig(null);
+      this.viewport?.attachCustomRig(null);
       document.getElementById('btn-clear-glb')!.classList.add('hidden');
       document.getElementById('custom-rig-banner')!.classList.add('hidden');
       this.showToast('Restored built-in biomechanical mannequin rig');
@@ -403,13 +906,14 @@ class KinesisStudioApp {
       const txt = (document.getElementById('ai-prompt-output') as HTMLTextAreaElement).value;
       try {
         await navigator.clipboard.writeText(txt);
-        this.showToast('Copied 7-Tip Biomechanical AI Prompt to clipboard');
+        this.showToast('Copied unified Technique + Biomechanical AI Prompt');
       } catch {
         this.showToast('Select and copy the prompt text from the box');
       }
     });
 
     document.getElementById('btn-export-glb')!.addEventListener('click', async () => {
+      if (!this.viewport) return;
       try {
         await exportAnimatedGLB(this.viewport.getExportRoot(), this.preset, this.params);
         this.showToast(`Exported kinesis-${this.preset.id}-biomechanical.glb`);
@@ -429,6 +933,18 @@ class KinesisStudioApp {
       exportQAReportMarkdown(this.preset, this.params);
       this.showToast(`Exported kinesis-${this.preset.id}-qa-report.md`);
     });
+  }
+
+  private loadReferenceArtFile(file: File): void {
+    if (this.refArtObjectUrl) {
+      URL.revokeObjectURL(this.refArtObjectUrl);
+    }
+    this.refArtObjectUrl = URL.createObjectURL(file);
+    const img = document.getElementById('ref-art-img') as HTMLImageElement;
+    img.src = this.refArtObjectUrl;
+    document.getElementById('ref-art-layer')!.classList.remove('hidden');
+    document.getElementById('ref-art-controls')!.classList.remove('hidden');
+    this.showToast(`Loaded Reference Art overlay: ${file.name}`);
   }
 
   private bindDragAndDrop(): void {
@@ -451,15 +967,19 @@ class KinesisStudioApp {
       dragDepth = 0;
       overlay.classList.add('hidden');
       const file = e.dataTransfer?.files?.[0];
-      if (file && /\.(glb|gltf)$/i.test(file.name)) {
+      if (!file) return;
+      if (/\.(glb|gltf)$/i.test(file.name)) {
         void this.handleGLBFile(file);
-      } else if (file) {
-        this.showToast('Please drop a .glb or .gltf 3D model file');
+      } else if (file.type.startsWith('image/')) {
+        this.loadReferenceArtFile(file);
+      } else {
+        this.showToast('Drop a .glb/.gltf character model or PNG/JPG reference illustration');
       }
     });
   }
 
   private async handleGLBFile(file: File): Promise<void> {
+    if (!this.viewport) return;
     try {
       this.showToast(`Loading & retargeting ${file.name}...`);
       const rig = await loadAndRetargetGLB(file);
@@ -481,7 +1001,8 @@ class KinesisStudioApp {
 
   private setPlaying(playing: boolean): void {
     this.isPlaying = playing;
-    document.getElementById('btn-play-pause')!.textContent = playing ? 'Pause' : 'Play';
+    const btn = document.getElementById('btn-play-pause');
+    if (btn) btn.textContent = playing ? 'Pause' : 'Play';
   }
 
   private onParamsChanged(): void {
@@ -495,7 +1016,9 @@ class KinesisStudioApp {
 
   private renderResearchBrief(): void {
     const b = this.preset.biomechanicsBrief;
-    document.getElementById('research-brief-body')!.innerHTML = `
+    const el = document.getElementById('research-brief-body');
+    if (!el) return;
+    el.innerHTML = `
       <div class="brief-item"><strong>Mechanics Model</strong>${b.mechanicsModel}</div>
       <div class="brief-item"><strong>Gait Phase Schedule</strong>${b.gaitPhases}</div>
       <div class="brief-item"><strong>Spinal &amp; Head Coupling</strong>${b.spinalCoupling}</div>
@@ -508,29 +1031,36 @@ class KinesisStudioApp {
     const { cycleDurationS, forwardSpeedMps, isRunningGait } = computeCycleMetrics(this.params);
     const kmh = forwardSpeedMps * 3.6;
 
-    document.getElementById('gait-derived-bar')!.innerHTML = `
-      <div class="metric-cell"><span>Speed</span><strong>${forwardSpeedMps.toFixed(2)} m/s</strong></div>
-      <div class="metric-cell"><span>Cycle T</span><strong>${cycleDurationS.toFixed(2)} s</strong></div>
-      <div class="metric-cell"><span>Regime</span><strong>${isRunningGait ? 'Flight Run' : 'Double Supp'}</strong></div>
-    `;
+    const bar = document.getElementById('gait-derived-bar');
+    if (bar) {
+      bar.innerHTML = `
+        <div class="metric-cell"><span>Speed</span><strong>${forwardSpeedMps.toFixed(2)} m/s</strong></div>
+        <div class="metric-cell"><span>Cycle T</span><strong>${cycleDurationS.toFixed(2)} s</strong></div>
+        <div class="metric-cell"><span>Regime</span><strong>${isRunningGait ? 'Flight Run' : 'Double Supp'}</strong></div>
+      `;
+    }
 
-    document.getElementById('hud-proper-telemetry')!.textContent =
-      `${forwardSpeedMps.toFixed(2)} m/s (${kmh.toFixed(1)} km/h) · ${this.params.cadenceSpm} SPM · Duty ${(this.params.dutyFactor * 100).toFixed(0)}% · ${
+    const hud = document.getElementById('hud-proper-telemetry');
+    if (hud) {
+      hud.textContent = `${forwardSpeedMps.toFixed(2)} m/s (${kmh.toFixed(1)} km/h) · ${this.params.cadenceSpm} SPM · Duty ${(this.params.dutyFactor * 100).toFixed(0)}% · ${
         this.params.useFootPlantIK ? 'IK Stance Lock' : 'Pure FK (No IK)'
       }`;
+    }
   }
 
   private renderGaitPhaseTracks(): void {
     const dutyPct = Math.round(this.params.dutyFactor * 100);
     const swingPct = 100 - dutyPct;
 
-    // Left Foot: Stance [0, dutyPct], Swing [dutyPct, 100]
-    document.getElementById('track-left-foot')!.innerHTML = `
+    const leftEl = document.getElementById('track-left-foot');
+    const rightEl = document.getElementById('track-right-foot');
+    if (!leftEl || !rightEl) return;
+
+    leftEl.innerHTML = `
       <div class="phase-seg stance" style="left:0%;width:${dutyPct}%">${this.params.useFootPlantIK ? 'IK STANCE' : 'FK STANCE'} (${dutyPct}%)</div>
       <div class="phase-seg swing" style="left:${dutyPct}%;width:${swingPct}%">FK SWING (${swingPct}%)</div>
     `;
 
-    // Right Foot shifted by 50%: Stance wraps around [50, 50 + dutyPct]
     const rStart = 50;
     const rEnd = rStart + dutyPct;
     let rightHtml = '';
@@ -549,9 +1079,8 @@ class KinesisStudioApp {
         <div class="phase-seg stance" style="left:${rStart}%;width:${100 - rStart}%">${this.params.useFootPlantIK ? 'IK STANCE' : 'FK STANCE'}</div>
       `;
     }
-    document.getElementById('track-right-foot')!.innerHTML = rightHtml;
+    rightEl.innerHTML = rightHtml;
 
-    // QA Markers on Timeline
     const markerWrap = document.getElementById('timeline-qa-markers')!;
     markerWrap.innerHTML = '';
     for (const flag of this.properAudit.timelineFlags) {
@@ -574,12 +1103,12 @@ class KinesisStudioApp {
     const p = this.properAudit;
     const n = this.naiveAudit;
 
-    const hudProperScore = document.getElementById('hud-proper-score')!;
+    const hudProperScore = document.getElementById('hud-proper-score');
+    if (!hudProperScore) return;
     hudProperScore.textContent = `${p.score}/100`;
     hudProperScore.className = `hud-score ${p.overallStatus}`;
 
-    const hudProperDot = document.getElementById('hud-proper-dot')!;
-    hudProperDot.className = `hud-dot ${p.overallStatus}`;
+    document.getElementById('hud-proper-dot')!.className = `hud-dot ${p.overallStatus}`;
 
     const hudNaiveScore = document.getElementById('hud-naive-score')!;
     hudNaiveScore.textContent = `${n.score}/100`;
@@ -629,12 +1158,14 @@ class KinesisStudioApp {
   }
 
   private refreshPromptOutput(): void {
-    const out = document.getElementById('ai-prompt-output') as HTMLTextAreaElement;
+    const out = document.getElementById('ai-prompt-output') as HTMLTextAreaElement | null;
+    if (!out) return;
     out.value = compileBiomechanicalAIPrompt(
       this.preset,
       this.params,
       this.properAudit,
       this.promptPlatform,
+      this.activeTechnique,
     );
   }
 
@@ -682,7 +1213,8 @@ class KinesisStudioApp {
   }
 
   private syncScrubberUI(): void {
-    const scrubber = document.getElementById('phase-scrubber') as HTMLInputElement;
+    const scrubber = document.getElementById('phase-scrubber') as HTMLInputElement | null;
+    if (!scrubber) return;
     scrubber.value = String(Math.round(this.phase * 1000));
     const pct = this.phase * 100;
     document.getElementById('phase-percent')!.textContent = `${pct.toFixed(1).padStart(5, '0')}%`;
@@ -699,11 +1231,21 @@ class KinesisStudioApp {
     this.toastTimer = window.setTimeout(() => el.classList.add('hidden'), 3200);
   }
 
+  private escapeHtml(str: string): string {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   private loop(now: number): void {
     requestAnimationFrame((ts) => this.loop(ts));
 
     const dtSec = Math.min(0.05, Math.max(0, (now - this.lastTimestamp) / 1000));
     this.lastTimestamp = now;
+
+    if (this.currentView !== 'studio' || !this.viewport) return;
 
     const { cycleDurationS } = computeCycleMetrics(this.params);
     const scaledDt = this.isPlaying ? dtSec * this.playbackSpeed : 0;
@@ -716,7 +1258,6 @@ class KinesisStudioApp {
 
     this.viewport.renderFrame(naivePose, properPose, this.overlays, scaledDt, this.isPlaying);
 
-    // Throttle DOM telemetry updates to ~24 Hz for silky smooth 60 fps WebGL rendering
     this.uiTickAccum += dtSec;
     if (this.uiTickAccum >= 0.04 || !this.isPlaying) {
       this.uiTickAccum = 0;

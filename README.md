@@ -1,8 +1,25 @@
-# Kinesis Lab — 3D Biomechanical Animation Studio
+# Kinesis Lab — 3D Modeling Technique Hub & Biomechanical Animation Studio
 
-An interactive, real-time 3D web lab and studio built to solve the classic failure modes of AI-generated 3D character animations — broken hands, sliding feet, knee snaps, stiff counter-rotation, robotic arms, and looping hitches.
+A modular **3D Modeling & Animation Technique Hub** paired with a real-time **3D Biomechanical Animation Studio**.
 
-Directly inspired by the 7 biomechanical principles that turn weak AI 3D animation prompts into production-ready skeletal locomotion:
+Choose, swap, customize, or import different 3D character modeling and animation techniques **before entering the studio** — so if you don't like one workflow, you can hide it, edit it, or plug in another (such as [`CheshireMew/character-3d`](https://github.com/CheshireMew/character-3d) or any public GitHub skill/repo).
+
+## Pre-Studio Technique Hub
+
+- **Curated Built-in Playbooks**:
+  - **7-Tip Biomechanical Locomotion** (`@maxt3chno` pipeline) — Split Compare (`Bad Prompt` vs `Proper Setup`), analytical 2-bone foot-plant IK, anatomical ROM clamps, counter-rotation, arm phase lag, and automated QA.
+  - **Illustration-to-Blender Character 3D** ([`CheshireMew/character-3d`](https://github.com/CheshireMew/character-3d)) — Reference turnarounds (Front/Side/Back), untextured **Clay Silhouette Check**, **2D Reference Artwork Likeness Overlay** with live opacity slider, Route A (from scratch) vs. Route B (AI 3D gen → part separation → Blender refine), and non-destructive static review gates.
+  - **AI Mesh Cleanup & Retopology Pipeline** — Turning raw Hunyuan / Meshy / Tripo exports into deformation-ready rigged assets.
+  - **Stylized Character & Secondary Physics Rig** — Silhouette-first stylized posing with grounded foot IK.
+- **Add / Import Any Technique (`+ Add Technique`)**:
+  - Paste any public GitHub repository URL (`https://github.com/owner/repo`) to auto-extract summary, principles, workflow stages, and QA gates directly from its README.
+  - Author custom techniques, edit/hide built-in ones you don't want, and export/import your full Technique Pack as `.json` (persisted in `localStorage`).
+- **Studio Adapts to Your Active Technique**:
+  - Automatically applies layout (`Split` vs. `Single`), turnaround camera (`3/4`, `Front`, `Side`, `Back`, `Hands`), shading (`Shaded`, `Clay`, `X-Ray`), **Playbook** checklist tab, and merges your active modeling technique into the **Unified AI Prompt Compiler**.
+
+---
+
+## 7 Biomechanical Animation Pillars Inside the Studio
 
 1. **Locomotion Biomechanics Research Briefs** — Grounded movement models (inverted-pendulum walk vs. spring-mass run, gait phases, spinal coupling, arm kinetic chains) built into 7 curated locomotion presets before keyframes are generated.
 2. **Calibrated Gait Parameters** — Live physical controls for cadence (SPM), stride length (m), torso forward lean, stance duty factor, CoM bounce, step width, foot clearance, and crouch offset with real-time derived velocity (`m/s`, `km/h`) and cycle duration.

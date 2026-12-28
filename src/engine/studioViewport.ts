@@ -5,7 +5,7 @@ import type { LoadedCustomRig } from './glbRetargeter.ts';
 import type { EvaluatedPose } from '../biomechanics/types.ts';
 
 export type ViewportMode = 'split' | 'single';
-export type CameraPreset = 'three-quarter' | 'side' | 'front' | 'top' | 'hands';
+export type CameraPreset = 'three-quarter' | 'front' | 'side' | 'back' | 'top' | 'hands';
 
 interface StudioSceneBundle {
   scene: THREE.Scene;
@@ -196,8 +196,9 @@ export class StudioViewport {
   setCameraPreset(preset: CameraPreset): void {
     const presets: Record<CameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
       'three-quarter': { pos: [2.35, 1.55, 2.55], target: [0, 0.92, 0] },
-      side: { pos: [3.25, 1.02, 0.02], target: [0, 0.9, 0] },
       front: { pos: [0.02, 1.18, 3.25], target: [0, 0.92, 0] },
+      side: { pos: [3.25, 1.02, 0.02], target: [0, 0.9, 0] },
+      back: { pos: [-0.02, 1.18, -3.25], target: [0, 0.92, 0] },
       top: { pos: [0.01, 3.85, 0.45], target: [0, 0.85, 0] },
       hands: { pos: [1.18, 1.06, 0.85], target: [0.16, 0.96, 0.05] },
     };
