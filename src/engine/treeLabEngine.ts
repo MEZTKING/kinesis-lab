@@ -603,12 +603,17 @@ export function buildProceduralTreeGeometry(params: TreeParams): {
         foliage.colors.push(color.r, color.g, color.b);
       }
 
-      // 4 triangles fan from center-bottom
+      // 4 front-facing + 4 back-facing triangles sharing the SAME outward spherical canopy normal
+      // (using FrontSide prevents WebGL DoubleSide from inverting vertex normals on back faces!)
       foliage.indices.push(
         vBase + 0, vBase + 1, vBase + 2,
         vBase + 0, vBase + 2, vBase + 3,
         vBase + 0, vBase + 3, vBase + 4,
         vBase + 0, vBase + 4, vBase + 5,
+        vBase + 0, vBase + 2, vBase + 1,
+        vBase + 0, vBase + 3, vBase + 2,
+        vBase + 0, vBase + 4, vBase + 3,
+        vBase + 0, vBase + 5, vBase + 4,
       );
     };
 
@@ -733,16 +738,16 @@ export class TreeLabStageObject {
 
     this.foliageMaterial = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.78,
-      metalness: 0.02,
-      side: THREE.DoubleSide,
+      roughness: 0.72,
+      metalness: 0.0,
+      side: THREE.FrontSide,
     });
 
     this.clayMaterial = new THREE.MeshStandardMaterial({
       color: 0xcbd2db,
       roughness: 0.78,
       metalness: 0.04,
-      side: THREE.DoubleSide,
+      side: THREE.FrontSide,
     });
 
     this.xrayBarkMaterial = new THREE.MeshStandardMaterial({
@@ -770,7 +775,7 @@ export class TreeLabStageObject {
     this.foliageMesh = new THREE.Mesh(built.foliageGeometry, this.foliageMaterial);
     this.foliageMesh.name = 'TreeLab_Foliage';
     this.foliageMesh.castShadow = true;
-    this.foliageMesh.receiveShadow = true;
+    this.foliageMesh.receiveShadow = false;
 
     const skelGeom = new THREE.BufferGeometry();
     skelGeom.setAttribute('position', new THREE.BufferAttribute(built.skeletonPositions, 3));
