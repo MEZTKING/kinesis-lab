@@ -185,6 +185,21 @@ class KinesisStudioApp {
       <span class="hub-stat-pill">${customCount} Custom</span>
     `;
 
+    // Update live counts on category filter pills
+    const catBaseNames: Record<string, string> = {
+      all: 'All',
+      'character-modeling': 'Character Modeling',
+      'ai-skills-mcp': 'AI Agent Skills & MCP',
+      'mesh-refinement': 'AI 3D Gen & Cleanup',
+      'rigging-topology': 'Rigging & Topology',
+      animation: 'Animation',
+    };
+    document.querySelectorAll<HTMLButtonElement>('.filter-pill').forEach((btn) => {
+      const cat = btn.dataset.cat ?? 'all';
+      const count = cat === 'all' ? visibleAll.length : visibleAll.filter((t) => t.category === cat).length;
+      btn.textContent = `${catBaseNames[cat] ?? cat} (${count})`;
+    });
+
     const filtered = visibleAll.filter((t) => {
       if (this.activeCategoryFilter !== 'all' && t.category !== this.activeCategoryFilter) {
         return false;

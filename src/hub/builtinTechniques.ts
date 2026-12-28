@@ -1,6 +1,8 @@
 import type { TechniqueDefinition } from './types.ts';
+import { INDUSTRY_TECHNIQUES } from './industryTechniques.ts';
+import { OPENSOURCE_TECHNIQUES } from './openSourceTechniques.ts';
 
-export const BUILTIN_TECHNIQUES: TechniqueDefinition[] = [
+const CORE_STUDIO_TECHNIQUES: TechniqueDefinition[] = [
   {
     id: 'biomech-7-tip-locomotion',
     name: '7-Tip Biomechanical Locomotion',
@@ -239,9 +241,16 @@ export const BUILTIN_TECHNIQUES: TechniqueDefinition[] = [
   },
 ];
 
+export const BUILTIN_TECHNIQUES: TechniqueDefinition[] = [
+  ...CORE_STUDIO_TECHNIQUES,
+  ...INDUSTRY_TECHNIQUES,
+  ...OPENSOURCE_TECHNIQUES,
+];
+
 export const CATEGORY_LABELS: Record<TechniqueDefinition['category'], string> = {
   'character-modeling': 'Character Modeling',
   animation: 'Animation & Locomotion',
-  'mesh-refinement': 'AI Mesh Refinement',
+  'ai-skills-mcp': 'AI Agent Skills & MCP',
+  'mesh-refinement': 'AI 3D Gen & Cleanup',
   'rigging-topology': 'Rigging & Topology',
 };

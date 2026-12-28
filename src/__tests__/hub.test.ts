@@ -7,11 +7,29 @@ import { clonePresetParams, getPresetById } from '../biomechanics/presets.ts';
 import { runAutomatedQAAudit } from '../biomechanics/qaAuditor.ts';
 
 describe('Technique Hub Registry & Store', () => {
-  it('ships with 7-Tip Biomechanical Locomotion and CheshireMew/character-3d built-ins', () => {
+  it('ships with all 27 reputable industry & open-source 3D techniques with unique IDs', () => {
     const store = new TechniqueStore();
     const list = store.getAll();
-    expect(list.length).toBeGreaterThanOrEqual(4);
+    expect(list.length).toBe(27);
+
+    // Ensure unique IDs and complete playbooks across every built-in technique
+    const ids = new Set(list.map((t) => t.id));
+    expect(ids.size).toBe(27);
+    for (const t of list) {
+      expect(t.principles.length, `${t.id} principles`).toBeGreaterThanOrEqual(3);
+      expect(t.stages.length, `${t.id} stages`).toBeGreaterThanOrEqual(2);
+      expect(t.qaChecklist.length, `${t.id} qaChecklist`).toBeGreaterThanOrEqual(3);
+    }
+
     expect(list.some((t) => t.id === 'biomech-7-tip-locomotion')).toBe(true);
+    expect(list.some((t) => t.id === 'industry-sculpt-retopo-bake')).toBe(true);
+    expect(list.some((t) => t.id === 'industry-cloth-pattern-sim')).toBe(true);
+    expect(list.some((t) => t.id === 'gh-tencent-hunyuan3d-2')).toBe(true);
+    expect(list.some((t) => t.id === 'gh-microsoft-trellis')).toBe(true);
+    expect(list.some((t) => t.id === 'gh-vast-unirig')).toBe(true);
+    expect(list.some((t) => t.id === 'gh-el4cteo-blender-skills')).toBe(true);
+    expect(list.some((t) => t.id === 'gh-ahujasid-mcp-for-blender')).toBe(true);
+
     const char3d = list.find((t) => t.id === 'cheshiremew-character-3d');
     expect(char3d).toBeDefined();
     expect(char3d?.sourceUrl).toBe('https://github.com/CheshireMew/character-3d');

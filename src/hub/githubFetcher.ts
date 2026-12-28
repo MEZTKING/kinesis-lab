@@ -96,13 +96,16 @@ export function extractTechniquesFromMarkdown(markdown: string): {
 
 function inferCategory(text: string): TechniqueCategory {
   const lower = text.toLowerCase();
+  if (/\bmcp\b|agent[- ]skills|claude code|codex|skill\.md/.test(lower)) {
+    return 'ai-skills-mcp';
+  }
   if (/walk|run|gait|locomotion|keyframe|animation|ik\b|motion/.test(lower)) {
     return 'animation';
   }
-  if (/retopo|hunyuan|meshy|tripo|cleanup|decimat|bake/.test(lower)) {
+  if (/retopo|hunyuan|trellis|meshy|tripo|cleanup|decimat|bake/.test(lower)) {
     return 'mesh-refinement';
   }
-  if (/rig|armature|skinning|weight|topology|bones/.test(lower)) {
+  if (/rig|armature|skinning|weight|topology|bones|puppeteer|unirig/.test(lower)) {
     return 'rigging-topology';
   }
   return 'character-modeling';

@@ -4,6 +4,7 @@ import type { GaitPresetId } from '../biomechanics/types.ts';
 export type TechniqueCategory =
   | 'character-modeling'
   | 'animation'
+  | 'ai-skills-mcp'
   | 'mesh-refinement'
   | 'rigging-topology';
 

@@ -4,16 +4,12 @@ A modular **3D Modeling & Animation Technique Hub** paired with a real-time **3D
 
 Choose, swap, customize, or import different 3D character modeling and animation techniques **before entering the studio** — so if you don't like one workflow, you can hide it, edit it, or plug in another (such as [`CheshireMew/character-3d`](https://github.com/CheshireMew/character-3d) or any public GitHub skill/repo).
 
-## Pre-Studio Technique Hub
+## Pre-Studio Technique Hub (27 Pre-Bundled Reputable Techniques)
 
-- **Curated Built-in Playbooks**:
-  - **7-Tip Biomechanical Locomotion** (`@maxt3chno` pipeline) — Split Compare (`Bad Prompt` vs `Proper Setup`), analytical 2-bone foot-plant IK, anatomical ROM clamps, counter-rotation, arm phase lag, and automated QA.
-  - **Illustration-to-Blender Character 3D** ([`CheshireMew/character-3d`](https://github.com/CheshireMew/character-3d)) — Reference turnarounds (Front/Side/Back), untextured **Clay Silhouette Check**, **2D Reference Artwork Likeness Overlay** with live opacity slider, Route A (from scratch) vs. Route B (AI 3D gen → part separation → Blender refine), and non-destructive static review gates.
-  - **AI Mesh Cleanup & Retopology Pipeline** — Turning raw Hunyuan / Meshy / Tripo exports into deformation-ready rigged assets.
-  - **Stylized Character & Secondary Physics Rig** — Silhouette-first stylized posing with grounded foot IK.
-- **Add / Import Any Technique (`+ Add Technique`)**:
-  - Paste any public GitHub repository URL (`https://github.com/owner/repo`) to auto-extract summary, principles, workflow stages, and QA gates directly from its README.
-  - Author custom techniques, edit/hide built-in ones you don't want, and export/import your full Technique Pack as `.json` (persisted in `localStorage`).
+- **10 Industry-Standard Modeling Methodologies**: Digital Sculpting → Retopology → Baking, Box / Polygon Modeling, Subdivision Surface (Sub-D), Base-Mesh + Layered Kitbashing, Hard-Surface Boolean & Bevel, NURBS / Curve / Hair-Card Modeling, Cloth-Pattern Simulation, Procedural / Geometry Nodes, Parametric CAD, and Photogrammetry / 3D Scan Cleanup.
+- **14 Reputable Open-Source GitHub 3D Pipelines & Skills**: [`CheshireMew/character-3d`](https://github.com/CheshireMew/character-3d), [`arjun988/blender-skills`](https://github.com/arjun988/blender-skills), [`EL4CTEO/blender-skills`](https://github.com/EL4CTEO/blender-skills), [`RobLe3/cc-blender-skill`](https://github.com/RobLe3/cc-blender-skill), [`ProfRino/Blender-MCP-Assembly-Skill`](https://github.com/ProfRino/Blender-MCP-Assembly-Skill), [`digitalkeed/blender-agent-skills`](https://github.com/digitalkeed/blender-agent-skills), [`zhuyansen/awesome-3d-skills`](https://github.com/zhuyansen/awesome-3d-skills), [`ahujasid/mcp-for-blender`](https://github.com/ahujasid/mcp-for-blender), [`EL4CTEO/rust-blender-mcp`](https://github.com/EL4CTEO/rust-blender-mcp), [`mifsopo1/MifBlender`](https://github.com/mifsopo1/MifBlender), [`Tencent-Hunyuan/Hunyuan3D-2.1`](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1), [`microsoft/TRELLIS`](https://github.com/microsoft/TRELLIS), [`VAST-AI-Research/UniRig`](https://github.com/VAST-AI-Research/UniRig), and [`Seed3D/Puppeteer`](https://github.com/Seed3D/Puppeteer).
+- **Core Biomechanical & Studio Workflows**: **7-Tip Biomechanical Locomotion** (`@maxt3chno`), **AI Mesh Cleanup & Retopology**, and **Stylized Character & Secondary Physics Rig**.
+- **Add / Import / Hide / Swap**: Hide any built-in technique you dislike, import any public GitHub repo URL via **`+ Add Technique` → Fetch Repo**, or export/import your curated Technique Pack (`.json`).
 - **Studio Adapts to Your Active Technique**:
   - Automatically applies layout (`Split` vs. `Single`), turnaround camera (`3/4`, `Front`, `Side`, `Back`, `Hands`), shading (`Shaded`, `Clay`, `X-Ray`), **Playbook** checklist tab, and merges your active modeling technique into the **Unified AI Prompt Compiler**.
 
