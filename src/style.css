@@ -136,7 +136,14 @@ body {
 }
 
 .topbar-preset-select {
-  max-width: 195px;
+  max-width: 175px;
+  text-overflow: ellipsis;
+}
+
+.topbar-model-select {
+  max-width: 150px;
+  padding: 5px 24px 5px 8px;
+  font-size: 11.5px;
   text-overflow: ellipsis;
 }
 
@@ -1519,6 +1526,68 @@ input[type='range'].studio-range::-moz-range-thumb {
   transform: scale(1.02);
 }
 
+.tech-card-strip {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+.tech-card-strip.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tech-card-strip.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tech-card-strip.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.strip-cell {
+  position: relative;
+  margin: 0;
+  height: 100%;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #0b0d11;
+}
+
+.strip-cell img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+  transition: transform 0.2s ease;
+}
+
+.tech-card:hover .strip-cell img {
+  transform: scale(1.03);
+}
+
+.strip-cell figcaption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 3px 5px;
+  font-size: 9.5px;
+  line-height: 1.2;
+  color: #f1f5f9;
+  background: linear-gradient(to top, rgba(9, 11, 15, 0.9), rgba(9, 11, 15, 0));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .playbook-thumb {
   width: 100%;
   aspect-ratio: 2 / 1;
@@ -1534,6 +1603,53 @@ input[type='range'].studio-range::-moz-range-thumb {
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.playbook-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.pb-gallery-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.pb-gallery-img-wrap {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #0b0d11;
+  overflow: hidden;
+}
+
+.pb-gallery-img-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+
+.pb-gallery-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 6px;
+  font-size: 9.5px;
+  color: var(--text-secondary);
+}
+
+.pb-gallery-foot span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tech-card-top {

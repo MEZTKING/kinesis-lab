@@ -317,9 +317,20 @@
             Ref Art
           </button>
 
+          <label class="select-wrap" for="studio-model-select">
+            <span class="sr-only">3D Character Model</span>
+            <select id="studio-model-select" class="studio-select topbar-model-select" title="Switch between Biomechanical Rig and bundled 3D .GLB characters">
+              <option value="rig">Rig · Mannequin</option>
+              <option value="michelle">3D · Michelle (.GLB)</option>
+              <option value="xbot">3D · Xbot (.GLB)</option>
+              <option value="soldier">3D · Soldier (.GLB)</option>
+              <option value="rpm">3D · Avatar (.GLB)</option>
+            </select>
+          </label>
+
           <input id="glb-file-input" type="file" accept=".glb,.gltf" hidden />
-          <button id="btn-import-glb" class="btn-secondary compact-btn" type="button" title="Load and retarget a custom .glb/.gltf rigged character">
-            GLB
+          <button id="btn-import-glb" class="btn-secondary compact-btn" type="button" title="Load and retarget your own custom .glb/.gltf rigged character">
+            + GLB
           </button>
           <button id="btn-clear-glb" class="btn-ghost compact-btn hidden" type="button" title="Switch back to built-in studio mannequin">
             Reset
@@ -416,6 +427,7 @@
                 </div>
                 <div id="playbook-meta" class="playbook-meta"></div>
                 <div class="playbook-quick-actions">
+                  <button id="btn-pb-char" class="btn-primary compact-btn" type="button" title="Preview a real 3D character .glb model in the viewport">3D Model</button>
                   <button id="btn-pb-clay" class="btn-secondary compact-btn" type="button">Clay Silhouette</button>
                   <button id="btn-pb-ref" class="btn-secondary compact-btn" type="button">Load Ref Art</button>
                   <button id="btn-pb-turnaround" class="btn-secondary compact-btn" type="button">Front View</button>

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILTIN_TECHNIQUES, CATEGORY_LABELS } from '../hub/builtinTechniques.ts';
 import { TechniqueStore } from '../hub/techniqueStore.ts';
 import { extractTechniquesFromMarkdown, inferCategory, parseGitHubRepoInput } from '../hub/githubFetcher.ts';
-import { resolveTechniqueThumbnail } from '../hub/thumbnails.ts';
+import { resolveTechniqueShowcase, resolveTechniqueThumbnail } from '../hub/thumbnails.ts';
 import { compileBiomechanicalAIPrompt } from '../export/promptCompiler.ts';
 import { clonePresetParams, getPresetById } from '../biomechanics/presets.ts';
 import { runAutomatedQAAudit } from '../biomechanics/qaAuditor.ts';
@@ -135,14 +135,18 @@ describe('Technique Hub Registry & Store', () => {
     expect(inferCategory('Effekseer particle VFX and glTF-Transform pipeline')).toBe('vfx-pipeline');
   });
 
-  it('resolves custom GitHub artwork, OpenGraph fallback, explicit URLs, and null for non-repo entries', () => {
+  it('resolves README showcase galleries, custom GitHub banners, OpenGraph fallback, and explicit URLs', () => {
+    const char3d = BUILTIN_TECHNIQUES.find((t) => t.id === 'cheshiremew-character-3d')!;
+    const charGallery = resolveTechniqueShowcase(char3d);
+    expect(charGallery.length).toBe(4);
+    expect(charGallery.map((g) => g.label)).toEqual(['2D Ref Art', '3D Front', '3D Side', '3D Back']);
+    expect(resolveTechniqueThumbnail(char3d)).toContain('CheshireMew/character-3d/HEAD/assets/readme/nyxie-art.png');
+
     const remotion = BUILTIN_TECHNIQUES.find((t) => t.id === 'gh-remotion-dev-remotion')!;
     expect(resolveTechniqueThumbnail(remotion)).toContain('repository-images.githubusercontent.com');
 
-    const char3d = BUILTIN_TECHNIQUES.find((t) => t.id === 'cheshiremew-character-3d')!;
-    expect(resolveTechniqueThumbnail(char3d)).toBe(
-      'https://opengraph.githubassets.com/1/CheshireMew/character-3d',
-    );
+    const inkle = BUILTIN_TECHNIQUES.find((t) => t.id === 'gh-inkle-ink')!;
+    expect(resolveTechniqueThumbnail(inkle)).toBe('https://opengraph.githubassets.com/1/inkle/ink');
 
     const industry = BUILTIN_TECHNIQUES.find((t) => t.id === 'industry-sculpt-retopo-bake')!;
     expect(resolveTechniqueThumbnail(industry)).toBeNull();

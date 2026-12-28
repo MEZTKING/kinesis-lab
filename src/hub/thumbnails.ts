@@ -1,9 +1,237 @@
 import { parseGitHubRepoInput } from './githubFetcher.ts';
 import type { TechniqueDefinition } from './types.ts';
 
+export interface ShowcaseMediaItem {
+  url: string;
+  label: string;
+  /** True when the image works well as a 2D Reference Art Overlay in Studio */
+  refOverlayReady?: boolean;
+}
+
+/**
+ * Verified README showcase renders, turnarounds, before/after comparisons, and live demo media
+ * extracted directly from each repository. Preferred over generic OpenGraph text cards.
+ */
+export const REPO_SHOWCASE_MEDIA: Record<string, ShowcaseMediaItem[]> = {
+  'cheshiremew/character-3d': [
+    {
+      url: 'https://raw.githubusercontent.com/CheshireMew/character-3d/HEAD/assets/readme/nyxie-art.png',
+      label: '2D Ref Art',
+      refOverlayReady: true,
+    },
+    {
+      url: 'https://raw.githubusercontent.com/CheshireMew/character-3d/HEAD/assets/readme/nyxie-front.png',
+      label: '3D Front',
+      refOverlayReady: true,
+    },
+    {
+      url: 'https://raw.githubusercontent.com/CheshireMew/character-3d/HEAD/assets/readme/nyxie-side.png',
+      label: '3D Side',
+      refOverlayReady: true,
+    },
+    {
+      url: 'https://raw.githubusercontent.com/CheshireMew/character-3d/HEAD/assets/readme/nyxie-back.png',
+      label: '3D Back',
+      refOverlayReady: true,
+    },
+  ],
+  'tencent-hunyuan/hunyuan3d-2.1': [
+    {
+      url: 'https://raw.githubusercontent.com/Tencent-Hunyuan/Hunyuan3D-2.1/HEAD/assets/images/teaser.jpg',
+      label: '3D & PBR Teaser',
+    },
+  ],
+  'microsoft/trellis': [
+    {
+      url: 'https://raw.githubusercontent.com/microsoft/TRELLIS/HEAD/assets/teaser.png',
+      label: 'Structured 3D Gallery',
+    },
+  ],
+  'vast-ai-research/unirig': [
+    {
+      url: 'https://raw.githubusercontent.com/VAST-AI-Research/UniRig/HEAD/assets/doc/unirig_teaser.png',
+      label: 'Auto-Rigging Overview',
+    },
+    {
+      url: 'https://raw.githubusercontent.com/VAST-AI-Research/UniRig/HEAD/assets/doc/devil.gif',
+      label: 'Rigged Character Demo',
+    },
+    {
+      url: 'https://raw.githubusercontent.com/VAST-AI-Research/UniRig/HEAD/assets/doc/dragon.gif',
+      label: 'Creature Rig Demo',
+    },
+  ],
+  'seed3d/puppeteer': [
+    {
+      url: 'https://raw.githubusercontent.com/Seed3D/Puppeteer/HEAD/assets/puppeteer_teaser.gif',
+      label: 'Auto-Rig & Motion Demo',
+    },
+  ],
+  'el4cteo/blender-skills': [
+    {
+      url: 'https://raw.githubusercontent.com/EL4CTEO/blender-skills/HEAD/assets/blender-agent-skills.png',
+      label: 'Blender 5.3 Pipeline',
+    },
+    {
+      url: 'https://raw.githubusercontent.com/EL4CTEO/blender-skills/HEAD/docs/comparison/media/sonnet-preview.webp',
+      label: 'Rendered Output Preview',
+    },
+  ],
+  'ahujasid/mcp-for-blender': [
+    {
+      url: 'https://raw.githubusercontent.com/ahujasid/mcp-for-blender/HEAD/assets/codex-screenshot.png',
+      label: 'Live Blender MCP Scene',
+    },
+  ],
+  'arjun988/blender-skills': [
+    {
+      url: 'https://raw.githubusercontent.com/arjun988/blender-skills/HEAD/assets/Blender.png',
+      label: '94 Specialist Skills',
+    },
+  ],
+  'pbakaus/impeccable': [
+    {
+      url: 'https://github.com/pbakaus/impeccable/raw/main/docs/images/readme-with.webp',
+      label: 'After Impeccable',
+    },
+    {
+      url: 'https://github.com/pbakaus/impeccable/raw/main/docs/images/readme-without.webp',
+      label: 'Before (Generic AI UI)',
+    },
+  ],
+  'gamedev-skills/awesome-gamedev-agent-skills': [
+    {
+      url: 'https://raw.githubusercontent.com/gamedev-skills/awesome-gamedev-agent-skills/HEAD/docs/assets/awesome-gamedev.jpg',
+      label: '82 Game Dev Skills',
+    },
+    {
+      url: 'https://raw.githubusercontent.com/gamedev-skills/awesome-gamedev-agent-skills/HEAD/docs/assets/game-loop-concept.jpg',
+      label: 'Game Loop Workflow',
+    },
+  ],
+  'artemnovitckii/claude-animation-skills': [
+    {
+      url: 'https://raw.githubusercontent.com/artemnovitckii/claude-animation-skills/HEAD/docs/all-styles.gif',
+      label: '16 Animation Styles',
+    },
+  ],
+  'nolangz/pixel2motion': [
+    {
+      url: 'https://raw.githubusercontent.com/nolangz/pixel2motion/HEAD/docs/gifs/claude-horizon.gif',
+      label: 'Animated Motion QA',
+    },
+    {
+      url: 'https://raw.githubusercontent.com/nolangz/pixel2motion/HEAD/docs/pixels/horizon-pixel.png',
+      label: 'Vector Keyframe',
+    },
+  ],
+  'klingairesearch/liveportrait': [
+    {
+      url: 'https://raw.githubusercontent.com/KlingAIResearch/LivePortrait/HEAD/assets/docs/showcase2.gif',
+      label: 'Portrait Expression Driving',
+    },
+    {
+      url: 'https://raw.githubusercontent.com/KlingAIResearch/LivePortrait/HEAD/assets/docs/inference.gif',
+      label: 'Gaze & Lip Retargeting',
+    },
+  ],
+  'acly/krita-ai-diffusion': [
+    {
+      url: 'https://raw.githubusercontent.com/Acly/krita-ai-diffusion/HEAD/media/screenshot-video-preview.webp',
+      label: 'Live Krita Painting',
+    },
+    {
+      url: 'https://raw.githubusercontent.com/Acly/krita-ai-diffusion/HEAD/media/screenshot-regions.png',
+      label: 'Regional Control',
+    },
+  ],
+  'diivi/aseprite-mcp': [
+    {
+      url: 'https://raw.githubusercontent.com/diivi/aseprite-mcp/HEAD/examples/cosy_room/cosy_room.gif',
+      label: 'Pixel Scene Animation',
+    },
+    {
+      url: 'https://raw.githubusercontent.com/diivi/aseprite-mcp/HEAD/examples/swordsman/swordsman_slash.gif',
+      label: 'Character Slash Cycle',
+    },
+    {
+      url: 'https://raw.githubusercontent.com/diivi/aseprite-mcp/HEAD/examples/swordsman/opus_redraw.png',
+      label: 'Sprite Art',
+    },
+  ],
+  'gokayfem/shader-skills': [
+    {
+      url: 'https://github.com/gokayfem/shader-skills/releases/download/showcase-previews-v1/example-patinated-brass.webp',
+      label: 'PBR Patinated Brass',
+    },
+    {
+      url: 'https://github.com/gokayfem/shader-skills/releases/download/showcase-previews-v1/example-procedural-city.webp',
+      label: 'Procedural City GLSL',
+    },
+    {
+      url: 'https://github.com/gokayfem/shader-skills/releases/download/showcase-previews-v1/example-cloudline-forest.webp',
+      label: 'Volumetric Shader',
+    },
+  ],
+  'armory3d/armory': [
+    {
+      url: 'https://armory3d.com/img/git.jpg',
+      label: 'Armory3D / PBR Render',
+    },
+  ],
+  'jpcy/xatlas': [
+    {
+      url: 'https://user-images.githubusercontent.com/3744372/69908461-48cace80-143e-11ea-8b73-efea5a9f036e.png',
+      label: 'UV Atlas Parameterization',
+    },
+    {
+      url: 'https://user-images.githubusercontent.com/3744372/69908463-48cace80-143e-11ea-8035-b669d1a455f6.png',
+      label: 'Packed UV Charts',
+    },
+  ],
+  'mxgmn/wavefunctioncollapse': [
+    {
+      url: 'https://raw.githubusercontent.com/mxgmn/WaveFunctionCollapse/HEAD/images/wfc.png',
+      label: 'WFC Synthesized Worlds',
+    },
+    {
+      url: 'https://raw.githubusercontent.com/mxgmn/WaveFunctionCollapse/HEAD/images/wfc.gif',
+      label: 'Constraint Collapse Demo',
+    },
+  ],
+  'lightricks/ltx-video': [
+    {
+      url: 'https://raw.githubusercontent.com/Lightricks/LTX-Video/HEAD/docs/_static/ltx-video_i2v_example_00001.gif',
+      label: 'Image-to-Video Sample 1',
+    },
+    {
+      url: 'https://raw.githubusercontent.com/Lightricks/LTX-Video/HEAD/docs/_static/ltx-video_i2v_example_00002.gif',
+      label: 'Image-to-Video Sample 2',
+    },
+  ],
+  'samuelgursky/davinci-resolve-mcp': [
+    {
+      url: 'https://raw.githubusercontent.com/samuelgursky/davinci-resolve-mcp/main/docs/images/control-panel/01-overview.png',
+      label: 'Resolve MCP Control Panel',
+    },
+  ],
+  'ace-music/ace-step': [
+    {
+      url: 'https://raw.githubusercontent.com/ACE-Music/ACE-Step/HEAD/assets/rap_machine_demo.gif',
+      label: 'Music Synthesis Demo',
+    },
+  ],
+  'effekseer/effekseer': [
+    {
+      url: 'https://raw.githubusercontent.com/effekseer/Effekseer/HEAD/docs/Images/EpicMegaGrants_Effekseer.png',
+      label: 'Effekseer Real-Time VFX',
+    },
+  ],
+};
+
 /**
  * Verified custom GitHub social preview banners (usesCustomOpenGraphImage = true).
- * Repositories without a custom banner automatically fall back to GitHub's official
+ * Repositories without a README showcase or custom banner fall back to GitHub's official
  * 1280x640 OpenGraph card at `https://opengraph.githubassets.com/1/<owner>/<repo>`.
  */
 export const CUSTOM_GITHUB_OG_THUMBNAILS: Record<string, string> = {
@@ -46,27 +274,46 @@ export const CUSTOM_GITHUB_OG_THUMBNAILS: Record<string, string> = {
 };
 
 /**
- * Resolves the display thumbnail URL for a technique if one is available:
+ * Returns the full ordered showcase media gallery for a technique (e.g., 2D art + 3D Front/Side/Back
+ * renders for CheshireMew/character-3d, before/after UI for Impeccable, shader previews, etc.).
+ */
+export function resolveTechniqueShowcase(
+  tech: Pick<TechniqueDefinition, 'thumbnailUrl' | 'sourceUrl'>,
+): ShowcaseMediaItem[] {
+  if (tech.thumbnailUrl && tech.thumbnailUrl.trim()) {
+    return [{ url: tech.thumbnailUrl.trim(), label: 'Custom Preview', refOverlayReady: true }];
+  }
+  if (!tech.sourceUrl) return [];
+
+  const parsed = parseGitHubRepoInput(tech.sourceUrl);
+  if (!parsed) return [];
+
+  const key = `${parsed.owner}/${parsed.repo}`.toLowerCase();
+  if (REPO_SHOWCASE_MEDIA[key]?.length) {
+    return REPO_SHOWCASE_MEDIA[key];
+  }
+  if (CUSTOM_GITHUB_OG_THUMBNAILS[key]) {
+    return [{ url: CUSTOM_GITHUB_OG_THUMBNAILS[key], label: 'Repo Preview' }];
+  }
+  return [
+    {
+      url: `https://opengraph.githubassets.com/1/${parsed.owner}/${parsed.repo}`,
+      label: 'GitHub Preview',
+    },
+  ];
+}
+
+/**
+ * Resolves the primary display thumbnail URL for a technique if one is available:
  * 1. Explicit user/custom `thumbnailUrl`
- * 2. Verified custom GitHub OpenGraph banner (for repos with custom artwork)
- * 3. GitHub's official OpenGraph repository preview card for any GitHub `sourceUrl`
- * 4. `null` for non-repo entries without a thumbnail
+ * 2. First verified README showcase render/demo (real 3D renders, screenshots, before/after)
+ * 3. Verified custom GitHub OpenGraph banner
+ * 4. GitHub's official OpenGraph repository preview card
+ * 5. `null` for non-repo entries without a thumbnail
  */
 export function resolveTechniqueThumbnail(
   tech: Pick<TechniqueDefinition, 'thumbnailUrl' | 'sourceUrl'>,
 ): string | null {
-  if (tech.thumbnailUrl && tech.thumbnailUrl.trim()) {
-    return tech.thumbnailUrl.trim();
-  }
-  if (!tech.sourceUrl) return null;
-
-  const parsed = parseGitHubRepoInput(tech.sourceUrl);
-  if (!parsed) return null;
-
-  const key = `${parsed.owner}/${parsed.repo}`.toLowerCase();
-  if (CUSTOM_GITHUB_OG_THUMBNAILS[key]) {
-    return CUSTOM_GITHUB_OG_THUMBNAILS[key];
-  }
-
-  return `https://opengraph.githubassets.com/1/${parsed.owner}/${parsed.repo}`;
+  const gallery = resolveTechniqueShowcase(tech);
+  return gallery.length > 0 ? gallery[0].url : null;
 }

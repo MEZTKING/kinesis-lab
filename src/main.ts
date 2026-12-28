@@ -16,7 +16,11 @@ import type {
   QAAuditReport,
 } from './biomechanics/types.ts';
 import type { RigOverlayOptions } from './engine/mannequinRig.ts';
-import { loadAndRetargetGLB } from './engine/glbRetargeter.ts';
+import {
+  loadAndRetargetGLB,
+  loadAndRetargetGLBFromUrl,
+  SAMPLE_CHARACTER_MODELS,
+} from './engine/glbRetargeter.ts';
 import { StudioViewport, type CameraPreset, type ViewportMode } from './engine/studioViewport.ts';
 import { compileBiomechanicalAIPrompt, type TargetPlatform } from './export/promptCompiler.ts';
 import {
@@ -29,7 +33,7 @@ import { renderArmPhaseSVG } from './ui/phaseChart.ts';
 import { CATEGORY_LABELS } from './hub/builtinTechniques.ts';
 import { TechniqueStore } from './hub/techniqueStore.ts';
 import { fetchGitHubTechniqueDraft } from './hub/githubFetcher.ts';
-import { resolveTechniqueThumbnail } from './hub/thumbnails.ts';
+import { resolveTechniqueShowcase } from './hub/thumbnails.ts';
 import type {
   TechniqueCategory,
   TechniqueDefinition,
@@ -54,6 +58,8 @@ class KinesisStudioApp {
   private searchQuery = '';
   private currentView: 'hub' | 'studio' = 'hub';
   private refArtObjectUrl: string | null = null;
+  private activeSampleModelId = 'rig';
+  private userUploadedCustomGlb = false;
 
   private preset: BiomechanicsPreset = BIOMECHANICS_PRESETS[0];
   private params: GaitParams = clonePresetParams(this.preset);
@@ -226,10 +232,25 @@ class KinesisStudioApp {
       const sourceMarkup = tech.sourceUrl
         ? `<a class="tech-source-link" href="${tech.sourceUrl}" target="_blank" rel="noopener noreferrer">${this.escapeHtml(tech.sourceLabel)} ↗</a>`
         : `<span class="tech-source-link">${this.escapeHtml(tech.sourceLabel)}</span>`;
-      const thumbUrl = resolveTechniqueThumbnail(tech);
-      const thumbMarkup = thumbUrl
-        ? `<div class="tech-card-thumb"><img src="${this.escapeHtml(thumbUrl)}" alt="${this.escapeHtml(tech.name)} preview" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></div>`
-        : '';
+      const gallery = resolveTechniqueShowcase(tech);
+      let thumbMarkup = '';
+      if (gallery.length >= 2) {
+        const shown = gallery.slice(0, 4);
+        thumbMarkup = `
+          <div class="tech-card-strip cols-${shown.length}">
+            ${shown
+              .map(
+                (item) => `
+              <figure class="strip-cell">
+                <img src="${this.escapeHtml(item.url)}" alt="${this.escapeHtml(tech.name)} — ${this.escapeHtml(item.label)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+                <figcaption class="mono">${this.escapeHtml(item.label)}</figcaption>
+              </figure>`,
+              )
+              .join('')}
+          </div>`;
+      } else if (gallery.length === 1) {
+        thumbMarkup = `<div class="tech-card-thumb"><img src="${this.escapeHtml(gallery[0].url)}" alt="${this.escapeHtml(tech.name)} preview" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></div>`;
+      }
 
       card.innerHTML = `
         ${thumbMarkup}
@@ -258,12 +279,18 @@ class KinesisStudioApp {
         </div>
       `;
 
-      const thumbImg = card.querySelector<HTMLImageElement>('.tech-card-thumb img');
-      if (thumbImg) {
-        thumbImg.addEventListener('error', () => {
-          thumbImg.parentElement?.remove();
+      card.querySelectorAll<HTMLImageElement>('.tech-card-thumb img, .strip-cell img').forEach((img) => {
+        img.addEventListener('error', () => {
+          const cell = img.closest('.strip-cell');
+          if (cell) {
+            const strip = cell.parentElement;
+            cell.remove();
+            if (strip && strip.children.length === 0) strip.remove();
+          } else {
+            img.parentElement?.remove();
+          }
         });
-      }
+      });
 
       card.querySelector('.btn-open-tech')!.addEventListener('click', () => {
         this.openStudioWithTechnique(tech);
@@ -490,6 +517,20 @@ class KinesisStudioApp {
     // Open Playbook tab for modeling/refinement techniques, Biomech tab for pure animation
     this.switchInspectorTab(tech.id === 'biomech-7-tip-locomotion' ? 'biomech' : 'playbook');
 
+    // Auto-select a real 3D character .glb for modeling/cleanup playbooks (unless user loaded their own .glb)
+    if (!this.userUploadedCustomGlb) {
+      const modelSelect = document.getElementById('studio-model-select') as HTMLSelectElement | null;
+      const desiredModel =
+        def.viewportMode === 'single' &&
+        (tech.category === 'character-modeling' || tech.category === 'mesh-refinement')
+          ? 'michelle'
+          : 'rig';
+      if (this.activeSampleModelId !== desiredModel) {
+        if (modelSelect) modelSelect.value = desiredModel;
+        void this.selectStudioCharacterModel(desiredModel, true);
+      }
+    }
+
     this.viewport?.resize();
     this.showToast(`Loaded "${tech.name}" in Studio`);
   }
@@ -532,25 +573,56 @@ class KinesisStudioApp {
       ? `<div class="playbook-install mono"><span>${this.escapeHtml(t.installCommand)}</span><button id="btn-copy-install" class="link-btn" type="button">Copy</button></div>`
       : '';
 
-    const thumbUrl = resolveTechniqueThumbnail(t);
-    const playbookThumb = thumbUrl
-      ? `<div class="playbook-thumb"><img src="${this.escapeHtml(thumbUrl)}" alt="${this.escapeHtml(t.name)} preview" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></div>`
-      : '';
+    const gallery = resolveTechniqueShowcase(t);
+    let playbookMedia = '';
+    if (gallery.length > 1) {
+      playbookMedia = `
+        <div class="playbook-gallery">
+          ${gallery
+            .map(
+              (item, idx) => `
+            <div class="pb-gallery-card">
+              <div class="pb-gallery-img-wrap">
+                <img src="${this.escapeHtml(item.url)}" alt="${this.escapeHtml(item.label)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+              </div>
+              <div class="pb-gallery-foot">
+                <span class="mono">${this.escapeHtml(item.label)}</span>
+                <button class="link-btn btn-pb-use-ref" data-ref-idx="${idx}" type="button" title="Project this image over the 3D viewport as Reference Art Overlay">Overlay</button>
+              </div>
+            </div>`,
+            )
+            .join('')}
+        </div>`;
+    } else if (gallery.length === 1) {
+      playbookMedia = `
+        <div class="playbook-thumb">
+          <img src="${this.escapeHtml(gallery[0].url)}" alt="${this.escapeHtml(t.name)} preview" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+        </div>`;
+    }
 
     const metaEl = document.getElementById('playbook-meta')!;
     metaEl.innerHTML = `
-      ${playbookThumb}
+      ${playbookMedia}
       <div>${this.escapeHtml(t.summary)}</div>
       <div>Source: ${sourceLink}</div>
       ${installRow}
     `;
 
-    const pbThumbImg = metaEl.querySelector<HTMLImageElement>('.playbook-thumb img');
-    if (pbThumbImg) {
-      pbThumbImg.addEventListener('error', () => {
-        pbThumbImg.parentElement?.remove();
+    metaEl.querySelectorAll<HTMLImageElement>('.playbook-thumb img, .pb-gallery-card img').forEach((img) => {
+      img.addEventListener('error', () => {
+        const cardEl = img.closest('.pb-gallery-card') ?? img.parentElement;
+        cardEl?.remove();
       });
-    }
+    });
+
+    metaEl.querySelectorAll<HTMLButtonElement>('.btn-pb-use-ref').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = gallery[Number(btn.dataset.refIdx)];
+        if (item) {
+          this.loadReferenceArtUrl(item.url, `${t.name} — ${item.label}`);
+        }
+      });
+    });
 
     document.getElementById('btn-copy-install')?.addEventListener('click', async () => {
       if (!t.installCommand) return;
@@ -923,7 +995,18 @@ class KinesisStudioApp {
       this.syncScrubberUI();
     });
 
-    // GLB Import
+    // Sample 3D Character Model Switcher & Custom GLB Import
+    const modelSelect = document.getElementById('studio-model-select') as HTMLSelectElement;
+    modelSelect.addEventListener('change', () => {
+      void this.selectStudioCharacterModel(modelSelect.value);
+    });
+
+    document.getElementById('btn-pb-char')?.addEventListener('click', () => {
+      const nextId = modelSelect.value === 'rig' ? 'michelle' : 'rig';
+      modelSelect.value = nextId;
+      void this.selectStudioCharacterModel(nextId);
+    });
+
     const fileInput = document.getElementById('glb-file-input') as HTMLInputElement;
     document.getElementById('btn-import-glb')!.addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', () => {
@@ -932,10 +1015,8 @@ class KinesisStudioApp {
       fileInput.value = '';
     });
     document.getElementById('btn-clear-glb')!.addEventListener('click', () => {
-      this.viewport?.attachCustomRig(null);
-      document.getElementById('btn-clear-glb')!.classList.add('hidden');
-      document.getElementById('custom-rig-banner')!.classList.add('hidden');
-      this.showToast('Restored built-in biomechanical mannequin rig');
+      modelSelect.value = 'rig';
+      void this.selectStudioCharacterModel('rig');
     });
 
     // Prompt Compiler & Exports
@@ -982,11 +1063,57 @@ class KinesisStudioApp {
       URL.revokeObjectURL(this.refArtObjectUrl);
     }
     this.refArtObjectUrl = URL.createObjectURL(file);
+    this.showReferenceArtOverlay(this.refArtObjectUrl, file.name);
+  }
+
+  private loadReferenceArtUrl(url: string, label: string): void {
+    if (this.refArtObjectUrl) {
+      URL.revokeObjectURL(this.refArtObjectUrl);
+      this.refArtObjectUrl = null;
+    }
+    this.showReferenceArtOverlay(url, label);
+  }
+
+  private showReferenceArtOverlay(src: string, label: string): void {
     const img = document.getElementById('ref-art-img') as HTMLImageElement;
-    img.src = this.refArtObjectUrl;
+    img.referrerPolicy = 'no-referrer';
+    img.src = src;
     document.getElementById('ref-art-layer')!.classList.remove('hidden');
     document.getElementById('ref-art-controls')!.classList.remove('hidden');
-    this.showToast(`Loaded Reference Art overlay: ${file.name}`);
+    this.showToast(`Loaded Reference Art overlay: ${label}`);
+  }
+
+  private async selectStudioCharacterModel(modelId: string, silent = false): Promise<void> {
+    if (!this.viewport) return;
+    this.userUploadedCustomGlb = false;
+    this.activeSampleModelId = modelId;
+    if (modelId === 'rig') {
+      this.viewport.attachCustomRig(null);
+      document.getElementById('btn-clear-glb')!.classList.add('hidden');
+      document.getElementById('custom-rig-banner')!.classList.add('hidden');
+      if (!silent) this.showToast('Switched to built-in biomechanical mannequin rig');
+      return;
+    }
+
+    const sample = SAMPLE_CHARACTER_MODELS.find((m) => m.id === modelId);
+    if (!sample) return;
+
+    try {
+      if (!silent) this.showToast(`Loading 3D character: ${sample.label}...`);
+      const rig = await loadAndRetargetGLBFromUrl(sample.url, sample.label, sample.facingYawRad ?? 0);
+      this.viewport.attachCustomRig(rig);
+      rig.setVisualOverlays(this.overlays.showClayMode, this.overlays.showSkeleton);
+      document.getElementById('btn-clear-glb')!.classList.remove('hidden');
+      const banner = document.getElementById('custom-rig-banner')!;
+      banner.classList.remove('hidden');
+      document.getElementById('custom-rig-name')!.textContent = `3D Character: ${rig.fileName}`;
+      document.getElementById('custom-rig-bones')!.textContent = `${rig.mappedCount}/17 bones mapped`;
+      if (!silent) {
+        this.showToast(`Loaded ${sample.label} (${rig.mappedCount}/17 humanoid bones retargeted)`);
+      }
+    } catch (err) {
+      this.showToast(`Failed to load ${sample.label}: ${(err as Error).message}`);
+    }
   }
 
   private bindDragAndDrop(): void {
@@ -1025,6 +1152,8 @@ class KinesisStudioApp {
     try {
       this.showToast(`Loading & retargeting ${file.name}...`);
       const rig = await loadAndRetargetGLB(file);
+      this.userUploadedCustomGlb = true;
+      this.activeSampleModelId = 'custom';
       this.viewport.attachCustomRig(rig);
       document.getElementById('btn-clear-glb')!.classList.remove('hidden');
       const banner = document.getElementById('custom-rig-banner')!;

@@ -274,6 +274,7 @@ export class StudioViewport {
     this.properBundle.rig.applyPose(properPose, overlays, isPlaying);
     if (this.customRig) {
       this.customRig.applyPose(properPose);
+      this.customRig.setVisualOverlays(overlays.showClayMode, overlays.showSkeleton);
     }
     if (this.viewportMode === 'split') {
       this.naiveBundle.rig.applyPose(naivePose, overlays, isPlaying);
