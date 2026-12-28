@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Kinesis Lab — 3D Modeling Technique Hub &amp; Biomechanical Animation Studio</title>
+    <title>Kinesis Lab — Digital Craft, Game Dev &amp; 3D Animation Technique Hub</title>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -11,7 +11,7 @@
     />
     <meta
       name="description"
-      content="Modular 3D modeling technique hub and interactive biomechanical animation studio. Swap between character modeling pipelines like CheshireMew/character-3d, 7-tip biomechanical locomotion, or import your own GitHub technique repos."
+      content="Modular all-discipline technique hub and interactive 3D biomechanical studio covering 3D modeling, animation design, UI/UX, sound & audio, story & narrative, textures & shaders, game loop & design, 2D art, video & cinematics, and VFX/QA."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -42,7 +42,7 @@
           </div>
           <div class="brand-text">
             <h1>KINESIS LAB</h1>
-            <span class="brand-sub">3D Technique Hub &amp; Studio</span>
+            <span class="brand-sub">Digital Craft, Game Dev &amp; 3D Studio Hub</span>
           </div>
         </div>
 
@@ -59,12 +59,13 @@
       <main class="hub-main">
         <section class="hub-intro">
           <div>
-            <h2>Select or Add a 3D Modeling &amp; Animation Technique</h2>
+            <h2>Select or Add a Professional Digital, Game Dev &amp; 3D Technique</h2>
             <p>
-              Swap pipelines freely before entering the studio. Compare or combine playbooks like
-              <strong>7-Tip Biomechanical Locomotion</strong> and
-              <strong>CheshireMew/character-3d</strong>, hide techniques you don't like, or import any
-              GitHub repo or custom workflow into your library.
+              Verified anti-slop GitHub playbooks, MCP bridges, and industry pipelines across
+              <strong>3D Modeling</strong>, <strong>Animation Design</strong>, <strong>UI/UX</strong>,
+              <strong>Sound</strong>, <strong>Story</strong>, <strong>Textures &amp; Shaders</strong>,
+              <strong>Game Loop &amp; Design</strong>, <strong>2D Art</strong>, <strong>Video</strong>,
+              and <strong>VFX / QA</strong>—or import any public GitHub repo in one click.
             </p>
           </div>
           <div id="hub-stats" class="hub-stats mono"></div>
@@ -73,11 +74,19 @@
         <section class="hub-toolbar" aria-label="Filter techniques">
           <div class="hub-filters" role="group" aria-label="Category filter">
             <button class="filter-pill active" data-cat="all" type="button">All</button>
-            <button class="filter-pill" data-cat="character-modeling" type="button">Character Modeling</button>
-            <button class="filter-pill" data-cat="ai-skills-mcp" type="button">AI Agent Skills &amp; MCP</button>
+            <button class="filter-pill" data-cat="character-modeling" type="button">3D Modeling</button>
+            <button class="filter-pill" data-cat="animation" type="button">Animation Design</button>
+            <button class="filter-pill" data-cat="ui-ux" type="button">UI / UX &amp; HUD</button>
+            <button class="filter-pill" data-cat="sound-audio" type="button">Sound &amp; Audio</button>
+            <button class="filter-pill" data-cat="story-narrative" type="button">Story &amp; Narrative</button>
+            <button class="filter-pill" data-cat="textures-shaders" type="button">Textures &amp; Shaders</button>
+            <button class="filter-pill" data-cat="game-design" type="button">Game Loop &amp; Design</button>
+            <button class="filter-pill" data-cat="art-illustration" type="button">Art &amp; Concept</button>
+            <button class="filter-pill" data-cat="video-cinematics" type="button">Video &amp; Cinematics</button>
+            <button class="filter-pill" data-cat="vfx-pipeline" type="button">VFX, Assets &amp; QA</button>
+            <button class="filter-pill" data-cat="ai-skills-mcp" type="button">3D Skills &amp; MCP</button>
             <button class="filter-pill" data-cat="mesh-refinement" type="button">AI 3D Gen &amp; Cleanup</button>
             <button class="filter-pill" data-cat="rigging-topology" type="button">Rigging &amp; Topology</button>
-            <button class="filter-pill" data-cat="animation" type="button">Animation</button>
           </div>
           <label class="hub-search-wrap" for="hub-search-input">
             <span class="sr-only">Search techniques</span>
@@ -85,7 +94,7 @@
               id="hub-search-input"
               class="hub-search"
               type="search"
-              placeholder="Search techniques, tags, or repos..."
+              placeholder="Search playbooks, disciplines, tags, or repos..."
             />
           </label>
         </section>
@@ -133,11 +142,19 @@
               <label class="form-field">
                 <span>Category</span>
                 <select id="form-tech-category" class="studio-select full-width">
-                  <option value="character-modeling">Character Modeling</option>
-                  <option value="ai-skills-mcp">AI Agent Skills &amp; MCP</option>
+                  <option value="character-modeling">3D Modeling</option>
+                  <option value="animation">Animation Design</option>
+                  <option value="ui-ux">UI / UX &amp; HUD</option>
+                  <option value="sound-audio">Sound &amp; Audio</option>
+                  <option value="story-narrative">Story &amp; Narrative</option>
+                  <option value="textures-shaders">Textures &amp; Shaders</option>
+                  <option value="game-design">Game Loop &amp; Design</option>
+                  <option value="art-illustration">Art &amp; Concept</option>
+                  <option value="video-cinematics">Video &amp; Cinematics</option>
+                  <option value="vfx-pipeline">VFX, Assets &amp; QA</option>
+                  <option value="ai-skills-mcp">3D Skills &amp; MCP</option>
                   <option value="mesh-refinement">AI 3D Gen &amp; Cleanup</option>
                   <option value="rigging-topology">Rigging &amp; Topology</option>
-                  <option value="animation">Animation &amp; Locomotion</option>
                 </select>
               </label>
             </div>
@@ -167,6 +184,11 @@
                 <input id="form-tech-install" class="studio-input mono" type="text" placeholder="npx skills add owner/repo" />
               </label>
             </div>
+
+            <label class="form-field">
+              <span>Thumbnail URL (optional — auto-resolved for GitHub repos)</span>
+              <input id="form-tech-thumb-url" class="studio-input mono" type="url" placeholder="https://..." />
+            </label>
 
             <label class="form-field">
               <span>Summary *</span>

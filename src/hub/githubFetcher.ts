@@ -12,6 +12,7 @@ export interface ImportedGitHubDraft {
   category: TechniqueCategory;
   sourceLabel: string;
   sourceUrl: string;
+  thumbnailUrl: string;
   installCommand: string;
   summary: string;
   tags: string[];
@@ -94,12 +95,36 @@ export function extractTechniquesFromMarkdown(markdown: string): {
   return { principles, stages, qaChecklist };
 }
 
-function inferCategory(text: string): TechniqueCategory {
+export function inferCategory(text: string): TechniqueCategory {
   const lower = text.toLowerCase();
-  if (/\bmcp\b|agent[- ]skills|claude code|codex|skill\.md/.test(lower)) {
+  if (/ui\/?ux|figma|frontend[- ]design|design system|antislop|impeccable|tailwind|hud\b/.test(lower)) {
+    return 'ui-ux';
+  }
+  if (/ableton|reaper|audio|sound|foley|sfx|music|tts\b|speech|elevenlabs|tone\.js|mmaudio|daw\b/.test(lower)) {
+    return 'sound-audio';
+  }
+  if (/narrative|dialogue|storytelling|humanizer|inkle|yarnspinner|twine|screenplay|quest|writing/.test(lower)) {
+    return 'story-narrative';
+  }
+  if (/shader|glsl|wgsl|pbr|material[- ]maker|armorpaint|xatlas|uv unwrap|opencolorio|aces|texture/.test(lower)) {
+    return 'textures-shaders';
+  }
+  if (/unity|godot|unreal|gamedev|game[- ]dev|game[- ]loop|ldtk|tiled|wavefunctioncollapse|level editor|playtest/.test(lower)) {
+    return 'game-design';
+  }
+  if (/krita|aseprite|pixel[- ]art|sprite|comfyui|concept art|illustration|controlnet/.test(lower)) {
+    return 'art-illustration';
+  }
+  if (/remotion|davinci|ffmpeg|manim|motion[- ]canvas|video|cinematic|ltx-video|wan2|storyboard/.test(lower)) {
+    return 'video-cinematics';
+  }
+  if (/effekseer|vfx|particle|meshoptimizer|gltf-transform|playwright|superpowers|get-shit-done/.test(lower)) {
+    return 'vfx-pipeline';
+  }
+  if (/\bblender\b.*\bmcp\b|blender[- ]skills|3d[- ]skills/.test(lower)) {
     return 'ai-skills-mcp';
   }
-  if (/walk|run|gait|locomotion|keyframe|animation|ik\b|motion/.test(lower)) {
+  if (/walk|run|gait|locomotion|keyframe|animation|ik\b|motion|mocap|lip[- ]sync|rive|spine|liveportrait/.test(lower)) {
     return 'animation';
   }
   if (/retopo|hunyuan|trellis|meshy|tripo|cleanup|decimat|bake/.test(lower)) {
@@ -107,6 +132,9 @@ function inferCategory(text: string): TechniqueCategory {
   }
   if (/rig|armature|skinning|weight|topology|bones|puppeteer|unirig/.test(lower)) {
     return 'rigging-topology';
+  }
+  if (/\bmcp\b|agent[- ]skills|claude code|codex|skill\.md/.test(lower)) {
+    return 'ai-skills-mcp';
   }
   return 'character-modeling';
 }
@@ -167,6 +195,7 @@ export async function fetchGitHubTechniqueDraft(repoInput: string): Promise<Impo
     category,
     sourceLabel: `${parsed.owner}/${parsed.repo}`,
     sourceUrl: parsed.canonicalUrl,
+    thumbnailUrl: `https://opengraph.githubassets.com/1/${parsed.owner}/${parsed.repo}`,
     installCommand: `npx skills add ${parsed.owner}/${parsed.repo}`,
     summary:
       repoData.description?.trim() ||

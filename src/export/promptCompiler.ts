@@ -27,24 +27,36 @@ export function compileBiomechanicalAIPrompt(
     'unity-unreal': 'Target Output: Humanoid Rig / Control Rig locomotion graph (Unity Humanoid Avatar or Unreal Control Rig).',
   };
 
+  const is3DOrAnimationCategory =
+    !activeTechnique ||
+    activeTechnique.category === 'character-modeling' ||
+    activeTechnique.category === 'animation' ||
+    activeTechnique.category === 'ai-skills-mcp' ||
+    activeTechnique.category === 'mesh-refinement' ||
+    activeTechnique.category === 'rigging-topology';
+
+  const techniqueHeader = is3DOrAnimationCategory
+    ? `## ACTIVE MODELING / WORKFLOW TECHNIQUE — ${activeTechnique?.name.toUpperCase()}`
+    : `## ACTIVE ${CATEGORY_LABELS[activeTechnique.category].toUpperCase()} PLAYBOOK — ${activeTechnique.name.toUpperCase()}`;
+
   const techniqueSection =
     activeTechnique && activeTechnique.id !== 'biomech-7-tip-locomotion'
-      ? `## ACTIVE MODELING / WORKFLOW TECHNIQUE — ${activeTechnique.name.toUpperCase()}
-- Category: ${CATEGORY_LABELS[activeTechnique.category]}
+      ? `${techniqueHeader}
+- Discipline: ${CATEGORY_LABELS[activeTechnique.category]}
 - Source: ${activeTechnique.sourceLabel}${activeTechnique.sourceUrl ? ` (${activeTechnique.sourceUrl})` : ''}${
           activeTechnique.installCommand ? `\n- Skill / Tool Install: \`${activeTechnique.installCommand}\`` : ''
         }
 - Overview: ${activeTechnique.summary}
 
-### Core Technique Rules
+### Core Craft & Anti-Slop Principles
 ${activeTechnique.principles.map((p, idx) => `${idx + 1}. ${p}`).join('\n')}
 
-### Ordered Workflow Stages
+### Ordered Production Stages
 ${activeTechnique.stages
   .map((s) => `- **${s.title}**: ${s.action} _(Pass gate: ${s.passCriteria})_`)
   .join('\n')}
 
-### Static & Pipeline QA Gates
+### Mandatory QA Acceptance Gates
 ${activeTechnique.qaChecklist.map((q) => `- [ ] ${q}`).join('\n')}
 
 ---
@@ -52,7 +64,11 @@ ${activeTechnique.qaChecklist.map((q) => `- [ ] ${q}`).join('\n')}
 `
       : '';
 
-  return `# KINESIS LAB — 3D CHARACTER & BIOMECHANICAL ANIMATION SPECIFICATION
+  const docTitle = is3DOrAnimationCategory
+    ? '# KINESIS LAB — 3D CHARACTER & BIOMECHANICAL ANIMATION SPECIFICATION'
+    : `# KINESIS LAB — ${CATEGORY_LABELS[activeTechnique.category].toUpperCase()} & STUDIO SPECIFICATION`;
+
+  return `${docTitle}
 ${platformLine[platform]}
 ${techniqueSection}## BIOMECHANICAL LOCOMOTION SPECIFICATION — ${preset.name.toUpperCase()}
 Do NOT generate naive unconstrained FK sine waves. Implement all 7 biomechanical constraints below before writing keyframes:

@@ -1,6 +1,8 @@
 import type { TechniqueDefinition } from './types.ts';
 import { INDUSTRY_TECHNIQUES } from './industryTechniques.ts';
 import { OPENSOURCE_TECHNIQUES } from './openSourceTechniques.ts';
+import { CREATIVE_DISCIPLINE_TECHNIQUES } from './creativeDisciplineTechniques.ts';
+import { GAMEDEV_ANIMATION_TECHNIQUES } from './gameDevAnimationTechniques.ts';
 
 const CORE_STUDIO_TECHNIQUES: TechniqueDefinition[] = [
   {
@@ -245,12 +247,22 @@ export const BUILTIN_TECHNIQUES: TechniqueDefinition[] = [
   ...CORE_STUDIO_TECHNIQUES,
   ...INDUSTRY_TECHNIQUES,
   ...OPENSOURCE_TECHNIQUES,
+  ...CREATIVE_DISCIPLINE_TECHNIQUES,
+  ...GAMEDEV_ANIMATION_TECHNIQUES,
 ];
 
 export const CATEGORY_LABELS: Record<TechniqueDefinition['category'], string> = {
-  'character-modeling': 'Character Modeling',
-  animation: 'Animation & Locomotion',
-  'ai-skills-mcp': 'AI Agent Skills & MCP',
+  'character-modeling': '3D Modeling',
+  animation: 'Animation Design',
+  'ai-skills-mcp': '3D Skills & MCP',
   'mesh-refinement': 'AI 3D Gen & Cleanup',
   'rigging-topology': 'Rigging & Topology',
+  'ui-ux': 'UI / UX & HUD',
+  'sound-audio': 'Sound & Audio',
+  'story-narrative': 'Story & Narrative',
+  'textures-shaders': 'Textures & Shaders',
+  'game-design': 'Game Loop & Design',
+  'art-illustration': 'Art & Concept',
+  'video-cinematics': 'Video & Cinematics',
+  'vfx-pipeline': 'VFX, Assets & QA',
 };

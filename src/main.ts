@@ -29,6 +29,7 @@ import { renderArmPhaseSVG } from './ui/phaseChart.ts';
 import { CATEGORY_LABELS } from './hub/builtinTechniques.ts';
 import { TechniqueStore } from './hub/techniqueStore.ts';
 import { fetchGitHubTechniqueDraft } from './hub/githubFetcher.ts';
+import { resolveTechniqueThumbnail } from './hub/thumbnails.ts';
 import type {
   TechniqueCategory,
   TechniqueDefinition,
@@ -188,11 +189,7 @@ class KinesisStudioApp {
     // Update live counts on category filter pills
     const catBaseNames: Record<string, string> = {
       all: 'All',
-      'character-modeling': 'Character Modeling',
-      'ai-skills-mcp': 'AI Agent Skills & MCP',
-      'mesh-refinement': 'AI 3D Gen & Cleanup',
-      'rigging-topology': 'Rigging & Topology',
-      animation: 'Animation',
+      ...CATEGORY_LABELS,
     };
     document.querySelectorAll<HTMLButtonElement>('.filter-pill').forEach((btn) => {
       const cat = btn.dataset.cat ?? 'all';
@@ -205,7 +202,7 @@ class KinesisStudioApp {
         return false;
       }
       if (!this.searchQuery) return true;
-      const hay = `${t.name} ${t.subtitle} ${t.summary} ${t.sourceLabel} ${t.tags.join(' ')}`.toLowerCase();
+      const hay = `${t.name} ${t.subtitle} ${t.summary} ${t.sourceLabel} ${CATEGORY_LABELS[t.category]} ${t.tags.join(' ')}`.toLowerCase();
       return hay.includes(this.searchQuery);
     });
 
@@ -227,10 +224,15 @@ class KinesisStudioApp {
       const card = document.createElement('article');
       card.className = `tech-card ${tech.id === this.activeTechnique?.id ? 'selected' : ''}`;
       const sourceMarkup = tech.sourceUrl
-        ? `<a class="tech-source-link" href="${tech.sourceUrl}" target="_blank" rel="noopener noreferrer">${tech.sourceLabel} ↗</a>`
-        : `<span class="tech-source-link">${tech.sourceLabel}</span>`;
+        ? `<a class="tech-source-link" href="${tech.sourceUrl}" target="_blank" rel="noopener noreferrer">${this.escapeHtml(tech.sourceLabel)} ↗</a>`
+        : `<span class="tech-source-link">${this.escapeHtml(tech.sourceLabel)}</span>`;
+      const thumbUrl = resolveTechniqueThumbnail(tech);
+      const thumbMarkup = thumbUrl
+        ? `<div class="tech-card-thumb"><img src="${this.escapeHtml(thumbUrl)}" alt="${this.escapeHtml(tech.name)} preview" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></div>`
+        : '';
 
       card.innerHTML = `
+        ${thumbMarkup}
         <div class="tech-card-top">
           <span class="tech-cat-badge ${tech.category}">${CATEGORY_LABELS[tech.category]}</span>
           ${sourceMarkup}
@@ -255,6 +257,13 @@ class KinesisStudioApp {
           <button class="btn-ghost btn-remove-tech" type="button">${tech.isBuiltIn ? 'Hide' : 'Delete'}</button>
         </div>
       `;
+
+      const thumbImg = card.querySelector<HTMLImageElement>('.tech-card-thumb img');
+      if (thumbImg) {
+        thumbImg.addEventListener('error', () => {
+          thumbImg.parentElement?.remove();
+        });
+      }
 
       card.querySelector('.btn-open-tech')!.addEventListener('click', () => {
         this.openStudioWithTechnique(tech);
@@ -301,6 +310,7 @@ class KinesisStudioApp {
         (document.getElementById('form-tech-category') as HTMLSelectElement).value = draft.category;
         (document.getElementById('form-tech-source-label') as HTMLInputElement).value = draft.sourceLabel;
         (document.getElementById('form-tech-source-url') as HTMLInputElement).value = draft.sourceUrl;
+        (document.getElementById('form-tech-thumb-url') as HTMLInputElement).value = draft.thumbnailUrl;
         (document.getElementById('form-tech-install') as HTMLInputElement).value = draft.installCommand;
         (document.getElementById('form-tech-summary') as HTMLTextAreaElement).value = draft.summary;
         (document.getElementById('form-tech-tags') as HTMLInputElement).value = draft.tags.join(', ');
@@ -332,6 +342,7 @@ class KinesisStudioApp {
       const sourceLabel =
         (document.getElementById('form-tech-source-label') as HTMLInputElement).value.trim() || 'Custom Playbook';
       const sourceUrl = (document.getElementById('form-tech-source-url') as HTMLInputElement).value.trim() || undefined;
+      const thumbnailUrl = (document.getElementById('form-tech-thumb-url') as HTMLInputElement).value.trim() || undefined;
       const installCommand = (document.getElementById('form-tech-install') as HTMLInputElement).value.trim() || undefined;
       const summary = (document.getElementById('form-tech-summary') as HTMLTextAreaElement).value.trim();
       const tags = (document.getElementById('form-tech-tags') as HTMLInputElement).value
@@ -369,6 +380,7 @@ class KinesisStudioApp {
         category,
         sourceLabel,
         sourceUrl,
+        thumbnailUrl,
         installCommand,
         summary,
         tags: tags.length > 0 ? tags : ['Custom'],
@@ -416,7 +428,7 @@ class KinesisStudioApp {
     ghStatus.classList.add('hidden');
     (document.getElementById('modal-gh-url') as HTMLInputElement).value = existing?.sourceUrl ?? '';
 
-    title.textContent = existing ? `Edit Technique — ${existing.name}` : 'Add 3D Modeling / Animation Technique';
+    title.textContent = existing ? `Edit Technique — ${existing.name}` : 'Add Technique or GitHub Playbook';
     (document.getElementById('form-tech-id') as HTMLInputElement).value = existing?.id ?? '';
     (document.getElementById('form-tech-name') as HTMLInputElement).value = existing?.name ?? '';
     (document.getElementById('form-tech-category') as HTMLSelectElement).value =
@@ -425,6 +437,7 @@ class KinesisStudioApp {
     (document.getElementById('form-tech-tags') as HTMLInputElement).value = existing?.tags.join(', ') ?? '';
     (document.getElementById('form-tech-source-label') as HTMLInputElement).value = existing?.sourceLabel ?? '';
     (document.getElementById('form-tech-source-url') as HTMLInputElement).value = existing?.sourceUrl ?? '';
+    (document.getElementById('form-tech-thumb-url') as HTMLInputElement).value = existing?.thumbnailUrl ?? '';
     (document.getElementById('form-tech-install') as HTMLInputElement).value = existing?.installCommand ?? '';
     (document.getElementById('form-tech-summary') as HTMLTextAreaElement).value = existing?.summary ?? '';
     (document.getElementById('form-def-mode') as HTMLSelectElement).value =
@@ -519,11 +532,25 @@ class KinesisStudioApp {
       ? `<div class="playbook-install mono"><span>${this.escapeHtml(t.installCommand)}</span><button id="btn-copy-install" class="link-btn" type="button">Copy</button></div>`
       : '';
 
-    document.getElementById('playbook-meta')!.innerHTML = `
+    const thumbUrl = resolveTechniqueThumbnail(t);
+    const playbookThumb = thumbUrl
+      ? `<div class="playbook-thumb"><img src="${this.escapeHtml(thumbUrl)}" alt="${this.escapeHtml(t.name)} preview" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></div>`
+      : '';
+
+    const metaEl = document.getElementById('playbook-meta')!;
+    metaEl.innerHTML = `
+      ${playbookThumb}
       <div>${this.escapeHtml(t.summary)}</div>
       <div>Source: ${sourceLink}</div>
       ${installRow}
     `;
+
+    const pbThumbImg = metaEl.querySelector<HTMLImageElement>('.playbook-thumb img');
+    if (pbThumbImg) {
+      pbThumbImg.addEventListener('error', () => {
+        pbThumbImg.parentElement?.remove();
+      });
+    }
 
     document.getElementById('btn-copy-install')?.addEventListener('click', async () => {
       if (!t.installCommand) return;

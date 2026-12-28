@@ -6,7 +6,15 @@ export type TechniqueCategory =
   | 'animation'
   | 'ai-skills-mcp'
   | 'mesh-refinement'
-  | 'rigging-topology';
+  | 'rigging-topology'
+  | 'ui-ux'
+  | 'sound-audio'
+  | 'story-narrative'
+  | 'textures-shaders'
+  | 'game-design'
+  | 'art-illustration'
+  | 'video-cinematics'
+  | 'vfx-pipeline';
 
 export type ViewportVisualStyle = 'shaded' | 'clay' | 'xray';
 
@@ -23,6 +31,7 @@ export interface TechniqueDefinition {
   category: TechniqueCategory;
   sourceLabel: string;
   sourceUrl?: string;
+  thumbnailUrl?: string;
   installCommand?: string;
   summary: string;
   tags: string[];

@@ -1,17 +1,25 @@
-# Kinesis Lab — 3D Modeling Technique Hub & Biomechanical Animation Studio
+# Kinesis Lab — Digital Craft, Game Dev & 3D Animation Technique Hub
 
-A modular **3D Modeling & Animation Technique Hub** paired with a real-time **3D Biomechanical Animation Studio**.
+A modular **All-Discipline Digital Craft, Game Dev & 3D Technique Hub** paired with a real-time **3D Biomechanical Animation Studio**.
 
-Choose, swap, customize, or import different 3D character modeling and animation techniques **before entering the studio** — so if you don't like one workflow, you can hide it, edit it, or plug in another (such as [`CheshireMew/character-3d`](https://github.com/CheshireMew/character-3d) or any public GitHub skill/repo).
+Choose, swap, customize, or import verified professional playbooks and GitHub agent skills across **13 disciplines** — from 3D modeling and biomechanical animation to UI/UX, sound & audio, story & narrative, textures & shaders, game loop & level design, 2D/concept art, video & cinematics, and VFX/asset QA.
 
-## Pre-Studio Technique Hub (27 Pre-Bundled Reputable Techniques)
+## Pre-Studio Technique Hub (94 Verified Built-In Playbooks Across 13 Disciplines)
 
-- **10 Industry-Standard Modeling Methodologies**: Digital Sculpting → Retopology → Baking, Box / Polygon Modeling, Subdivision Surface (Sub-D), Base-Mesh + Layered Kitbashing, Hard-Surface Boolean & Bevel, NURBS / Curve / Hair-Card Modeling, Cloth-Pattern Simulation, Procedural / Geometry Nodes, Parametric CAD, and Photogrammetry / 3D Scan Cleanup.
-- **14 Reputable Open-Source GitHub 3D Pipelines & Skills**: [`CheshireMew/character-3d`](https://github.com/CheshireMew/character-3d), [`arjun988/blender-skills`](https://github.com/arjun988/blender-skills), [`EL4CTEO/blender-skills`](https://github.com/EL4CTEO/blender-skills), [`RobLe3/cc-blender-skill`](https://github.com/RobLe3/cc-blender-skill), [`ProfRino/Blender-MCP-Assembly-Skill`](https://github.com/ProfRino/Blender-MCP-Assembly-Skill), [`digitalkeed/blender-agent-skills`](https://github.com/digitalkeed/blender-agent-skills), [`zhuyansen/awesome-3d-skills`](https://github.com/zhuyansen/awesome-3d-skills), [`ahujasid/mcp-for-blender`](https://github.com/ahujasid/mcp-for-blender), [`EL4CTEO/rust-blender-mcp`](https://github.com/EL4CTEO/rust-blender-mcp), [`mifsopo1/MifBlender`](https://github.com/mifsopo1/MifBlender), [`Tencent-Hunyuan/Hunyuan3D-2.1`](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1), [`microsoft/TRELLIS`](https://github.com/microsoft/TRELLIS), [`VAST-AI-Research/UniRig`](https://github.com/VAST-AI-Research/UniRig), and [`Seed3D/Puppeteer`](https://github.com/Seed3D/Puppeteer).
-- **Core Biomechanical & Studio Workflows**: **7-Tip Biomechanical Locomotion** (`@maxt3chno`), **AI Mesh Cleanup & Retopology**, and **Stylized Character & Secondary Physics Rig**.
+- **3D Modeling, Rigging, AI 3D Gen & Blender MCP (26)**: 10 industry-standard 3D modeling methodologies (Sculpt → Retopo → Bake, Box, Sub-D, Base-Mesh Kitbash, Hard-Surface Boolean, NURBS/Hair Curves, Cloth Pattern Sim, Geometry Nodes, Parametric CAD, Photogrammetry) + `CheshireMew/character-3d`, `arjun988/blender-skills`, `EL4CTEO/blender-skills`, `RobLe3/cc-blender-skill`, `ProfRino/Blender-MCP-Assembly-Skill`, `digitalkeed/blender-agent-skills`, `zhuyansen/awesome-3d-skills`, `ahujasid/mcp-for-blender`, `EL4CTEO/rust-blender-mcp`, `mifsopo1/MifBlender`, `Tencent-Hunyuan/Hunyuan3D-2.1`, `microsoft/TRELLIS`, `VAST-AI-Research/UniRig`, `Seed3D/Puppeteer`, and core studio workflows.
+- **Animation Design (9)**: 7-Tip Biomechanical Locomotion (`@maxt3chno`), `artemnovitckii/claude-animation-skills`, `oil-oil/oil-motion`, `nolangz/pixel2motion`, `DanielSWolf/rhubarb-lip-sync`, `freemocap/freemocap`, `KlingAIResearch/LivePortrait`, `rive-app/rive-runtime`, and `EsotericSoftware/spine-runtimes`.
+- **UI / UX & HUD (8)**: `pbakaus/impeccable`, `nextlevelbuilder/ui-ux-pro-max-skill`, `anthropics/skills`, `GLips/Figma-Context-MCP`, `grab/cursor-talk-to-figma-mcp`, `vercel-labs/agent-skills`, `smokeeaasd/flawless-ui-ux`, and `gustavo-henriq/antislop-ui-ux-skill`.
+- **Sound & Audio (8)**: `ahujasid/ableton-mcp`, `xDarkzx/Reaper-MCP`, `elevenlabs/elevenlabs-mcp`, `hkchengrex/MMAudio`, `ACE-Music/ACE-Step`, `Tonejs/Tone.js`, `dannyjpwilliams/ui-sound-design-skill`, and `fishaudio/fish-speech`.
+- **Story & Narrative (8)**: `inkle/ink`, `YarnSpinnerTool/YarnSpinner`, `nathanhoad/godot_dialogue_manager`, `klembot/twinejs`, `blader/humanizer`, `Aboudjem/humanizer-skill`, `yaxeen/storytelling-skills`, and `smixs/visual-story`.
+- **Textures & Shaders (6)**: `gokayfem/shader-skills`, `RodZill4/material-maker`, `armory3d/armory`, `patriciogonzalezvivo/thebookofshaders`, `jpcy/xatlas`, and `AcademySoftwareFoundation/OpenColorIO`.
+- **Game Loop & Level Design (10)**: `gamedev-skills/awesome-gamedev-agent-skills`, `CoplayDev/unity-mcp`, `IvanMurzak/Unity-MCP`, `Coding-Solo/godot-mcp`, `chongdashu/unreal-mcp`, `ChiR24/Unreal_mcp`, `Yuki001/game-dev-skills`, `deepnight/ldtk`, `mapeditor/tiled`, and `mxgmn/WaveFunctionCollapse`.
+- **Art & Concept (5)**: `Acly/krita-ai-diffusion`, `Comfy-Org/ComfyUI`, `diivi/aseprite-mcp`, `MalloyTheDev/aseprite-mcp`, and `pmndrs/react-three-fiber`.
+- **Video & Cinematics (8)**: `remotion-dev/skills`, `remotion-dev/remotion`, `samuelgursky/davinci-resolve-mcp`, `motion-canvas/motion-canvas`, `ManimCommunity/manim`, `Wan-Video/Wan2.2`, `Lightricks/LTX-Video`, and `video-creator/ffmpeg-mcp`.
+- **VFX, Assets & QA Craft (6)**: `effekseer/Effekseer`, `zeux/meshoptimizer`, `donmccurdy/glTF-Transform`, `obra/superpowers`, `gsd-build/get-shit-done`, and `microsoft/playwright-mcp`.
+- **Repository Preview Thumbnails**: Cards and Studio Playbooks automatically render custom GitHub social preview banners (when available) or official GitHub OpenGraph preview thumbnails, plus optional custom `thumbnailUrl` overrides.
 - **Add / Import / Hide / Swap**: Hide any built-in technique you dislike, import any public GitHub repo URL via **`+ Add Technique` → Fetch Repo**, or export/import your curated Technique Pack (`.json`).
 - **Studio Adapts to Your Active Technique**:
-  - Automatically applies layout (`Split` vs. `Single`), turnaround camera (`3/4`, `Front`, `Side`, `Back`, `Hands`), shading (`Shaded`, `Clay`, `X-Ray`), **Playbook** checklist tab, and merges your active modeling technique into the **Unified AI Prompt Compiler**.
+  - Automatically applies layout (`Split` vs. `Single`), turnaround camera (`3/4`, `Front`, `Side`, `Back`, `Hands`), shading (`Shaded`, `Clay`, `X-Ray`), **Playbook** checklist tab, and merges your active playbook into the **Unified AI Prompt Compiler**.
 
 ---
 

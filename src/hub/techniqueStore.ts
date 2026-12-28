@@ -156,6 +156,7 @@ export class TechniqueStore {
         category: item.category || 'character-modeling',
         sourceLabel: item.sourceLabel?.trim() || 'Imported JSON',
         sourceUrl: item.sourceUrl?.trim() || undefined,
+        thumbnailUrl: item.thumbnailUrl?.trim() || undefined,
         installCommand: item.installCommand?.trim() || undefined,
         summary: item.summary?.trim() || 'Imported custom modeling/animation workflow.',
         tags: Array.isArray(item.tags) ? item.tags.filter(Boolean) : ['Custom'],
