@@ -14,7 +14,8 @@ export type TechniqueCategory =
   | 'game-design'
   | 'art-illustration'
   | 'video-cinematics'
-  | 'vfx-pipeline';
+  | 'vfx-pipeline'
+  | 'trees-foliage';
 
 export type ViewportVisualStyle = 'shaded' | 'clay' | 'xray';
 

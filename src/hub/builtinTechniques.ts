@@ -3,6 +3,7 @@ import { INDUSTRY_TECHNIQUES } from './industryTechniques.ts';
 import { OPENSOURCE_TECHNIQUES } from './openSourceTechniques.ts';
 import { CREATIVE_DISCIPLINE_TECHNIQUES } from './creativeDisciplineTechniques.ts';
 import { GAMEDEV_ANIMATION_TECHNIQUES } from './gameDevAnimationTechniques.ts';
+import { TREE_FOLIAGE_TECHNIQUES } from './treeFoliageTechniques.ts';
 
 const CORE_STUDIO_TECHNIQUES: TechniqueDefinition[] = [
   {
@@ -249,10 +250,12 @@ export const BUILTIN_TECHNIQUES: TechniqueDefinition[] = [
   ...OPENSOURCE_TECHNIQUES,
   ...CREATIVE_DISCIPLINE_TECHNIQUES,
   ...GAMEDEV_ANIMATION_TECHNIQUES,
+  ...TREE_FOLIAGE_TECHNIQUES,
 ];
 
 export const CATEGORY_LABELS: Record<TechniqueDefinition['category'], string> = {
   'character-modeling': '3D Modeling',
+  'trees-foliage': 'Trees & Foliage',
   animation: 'Animation Design',
   'ai-skills-mcp': '3D Skills & MCP',
   'mesh-refinement': 'AI 3D Gen & Cleanup',

@@ -2,15 +2,23 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MannequinRig, type RigOverlayOptions } from './mannequinRig.ts';
 import type { LoadedCustomRig } from './glbRetargeter.ts';
+import {
+  cloneTreePreset,
+  TreeLabStageObject,
+  type TreeParams,
+  type TreeStats,
+} from './treeLabEngine.ts';
 import type { EvaluatedPose } from '../biomechanics/types.ts';
 
 export type ViewportMode = 'split' | 'single';
+export type StageSubject = 'character' | 'tree';
 export type CameraPreset = 'three-quarter' | 'front' | 'side' | 'back' | 'top' | 'hands';
 
 interface StudioSceneBundle {
   scene: THREE.Scene;
   rig: MannequinRig;
   floorTexture: THREE.CanvasTexture;
+  keyLight: THREE.DirectionalLight;
 }
 
 /**
@@ -128,7 +136,7 @@ function buildStudioScene(mode: 'naive' | 'biomechanical'): StudioSceneBundle {
   const rig = new MannequinRig(mode);
   scene.add(rig.group);
 
-  return { scene, rig, floorTexture };
+  return { scene, rig, floorTexture, keyLight };
 }
 
 /**
@@ -143,7 +151,9 @@ export class StudioViewport {
   readonly properBundle: StudioSceneBundle;
 
   private viewportMode: ViewportMode = 'split';
+  private stageSubject: StageSubject = 'character';
   private customRig: LoadedCustomRig | null = null;
+  private treeObject: TreeLabStageObject;
   private floorScrollM = 0;
 
   // Smooth camera preset interpolation
@@ -181,7 +191,84 @@ export class StudioViewport {
     this.naiveBundle = buildStudioScene('naive');
     this.properBundle = buildStudioScene('biomechanical');
 
+    this.treeObject = new TreeLabStageObject(cloneTreePreset('oak'));
+    this.treeObject.group.visible = false;
+    this.properBundle.scene.add(this.treeObject.group);
+
     this.resize();
+  }
+
+  setStageSubject(subject: StageSubject): void {
+    this.stageSubject = subject;
+    const isTree = subject === 'tree';
+    this.treeObject.group.visible = isTree;
+    if (isTree) {
+      this.properBundle.rig.setVisible(false);
+      if (this.customRig) this.customRig.root.visible = false;
+      this.properBundle.scene.fog = new THREE.Fog(0x121418, 18, 48);
+      this.properBundle.keyLight.position.set(6, 11, 7);
+      this.properBundle.keyLight.shadow.camera.left = -6.5;
+      this.properBundle.keyLight.shadow.camera.right = 6.5;
+      this.properBundle.keyLight.shadow.camera.top = 9.0;
+      this.properBundle.keyLight.shadow.camera.bottom = -4.0;
+      this.properBundle.keyLight.shadow.camera.far = 32;
+      this.properBundle.keyLight.shadow.camera.updateProjectionMatrix();
+      this.controls.maxDistance = 24;
+      this.setTreeCameraView('three-quarter');
+    } else {
+      this.properBundle.scene.fog = new THREE.Fog(0x121418, 7.5, 16.5);
+      this.properBundle.keyLight.position.set(2.8, 5.2, 3.6);
+      this.properBundle.keyLight.shadow.camera.left = -2.4;
+      this.properBundle.keyLight.shadow.camera.right = 2.4;
+      this.properBundle.keyLight.shadow.camera.top = 2.4;
+      this.properBundle.keyLight.shadow.camera.bottom = -2.4;
+      this.properBundle.keyLight.shadow.camera.far = 14;
+      this.properBundle.keyLight.shadow.camera.updateProjectionMatrix();
+      this.controls.maxDistance = 8.5;
+      if (this.customRig) {
+        this.customRig.root.visible = true;
+        this.properBundle.rig.setVisible(false);
+      } else {
+        this.properBundle.rig.setVisible(true);
+      }
+    }
+  }
+
+  getStageSubject(): StageSubject {
+    return this.stageSubject;
+  }
+
+  updateTree(params: TreeParams): TreeStats {
+    const stats = this.treeObject.rebuild(params);
+    if (this.stageSubject === 'tree') {
+      this.controls.target.y = Math.max(1.2, stats.heightM * 0.45);
+    }
+    return stats;
+  }
+
+  getTreeStats(): TreeStats {
+    return this.treeObject.getStats();
+  }
+
+  getTreeExportGroup(): THREE.Group {
+    return this.treeObject.getExportGroup();
+  }
+
+  private setTreeCameraView(preset: CameraPreset): void {
+    const h = Math.max(3.5, this.treeObject.getStats().heightM);
+    const cy = h * 0.46;
+    const d = h * 1.45;
+    const presets: Record<CameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
+      'three-quarter': { pos: [d * 0.78, cy + h * 0.25, d * 0.85], target: [0, cy, 0] },
+      front: { pos: [0.05, cy + h * 0.08, d * 1.1], target: [0, cy, 0] },
+      side: { pos: [d * 1.1, cy + h * 0.08, 0.05], target: [0, cy, 0] },
+      back: { pos: [-0.05, cy + h * 0.08, -d * 1.1], target: [0, cy, 0] },
+      top: { pos: [0.05, h * 2.1, 0.45], target: [0, cy * 0.7, 0] },
+      hands: { pos: [d * 0.45, h * 0.72, d * 0.48], target: [0, h * 0.65, 0] },
+    };
+    const p = presets[preset];
+    this.targetCamPos = new THREE.Vector3(...p.pos);
+    this.targetLookAt = new THREE.Vector3(...p.target);
   }
 
   setViewportMode(mode: ViewportMode): void {
@@ -194,6 +281,10 @@ export class StudioViewport {
   }
 
   setCameraPreset(preset: CameraPreset): void {
+    if (this.stageSubject === 'tree') {
+      this.setTreeCameraView(preset);
+      return;
+    }
     const presets: Record<CameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
       'three-quarter': { pos: [2.35, 1.55, 2.55], target: [0, 0.92, 0] },
       front: { pos: [0.02, 1.18, 3.25], target: [0, 0.92, 0] },
@@ -216,13 +307,15 @@ export class StudioViewport {
     this.customRig = rig;
     if (rig) {
       this.properBundle.scene.add(rig.root);
+      rig.root.visible = this.stageSubject === 'character';
       this.properBundle.rig.setVisible(false);
     } else {
-      this.properBundle.rig.setVisible(true);
+      this.properBundle.rig.setVisible(this.stageSubject === 'character');
     }
   }
 
   getExportRoot(): THREE.Object3D {
+    if (this.stageSubject === 'tree') return this.treeObject.getExportGroup();
     return this.customRig ? this.customRig.root : this.properBundle.rig.bones.root;
   }
 
@@ -263,21 +356,26 @@ export class StudioViewport {
     }
     this.controls.update();
 
-    // Advance treadmill floor by exact distance traveled (1 texture repeat = 1.00 m!)
-    if (isPlaying && dtSec > 0) {
+    // Advance treadmill floor ONLY in character locomotion mode
+    if (this.stageSubject === 'character' && isPlaying && dtSec > 0) {
       this.floorScrollM = (this.floorScrollM + properPose.forwardSpeedMps * dtSec) % 1000;
       this.naiveBundle.floorTexture.offset.y = this.floorScrollM;
       this.properBundle.floorTexture.offset.y = this.floorScrollM;
     }
 
-    // Apply poses
-    this.properBundle.rig.applyPose(properPose, overlays, isPlaying);
-    if (this.customRig) {
-      this.customRig.applyPose(properPose);
-      this.customRig.setVisualOverlays(overlays.showClayMode, overlays.showSkeleton);
-    }
-    if (this.viewportMode === 'split') {
-      this.naiveBundle.rig.applyPose(naivePose, overlays, isPlaying);
+    // Apply poses or update procedural tree
+    if (this.stageSubject === 'tree') {
+      this.treeObject.setVisualOverlays(overlays.showClayMode, overlays.showSkeleton);
+      this.treeObject.updateWind(dtSec, isPlaying);
+    } else {
+      this.properBundle.rig.applyPose(properPose, overlays, isPlaying);
+      if (this.customRig) {
+        this.customRig.applyPose(properPose);
+        this.customRig.setVisualOverlays(overlays.showClayMode, overlays.showSkeleton);
+      }
+      if (this.viewportMode === 'split') {
+        this.naiveBundle.rig.applyPose(naivePose, overlays, isPlaying);
+      }
     }
 
     const canvas = this.renderer.domElement;

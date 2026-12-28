@@ -3,19 +3,20 @@ import { BUILTIN_TECHNIQUES, CATEGORY_LABELS } from '../hub/builtinTechniques.ts
 import { TechniqueStore } from '../hub/techniqueStore.ts';
 import { extractTechniquesFromMarkdown, inferCategory, parseGitHubRepoInput } from '../hub/githubFetcher.ts';
 import { resolveTechniqueShowcase, resolveTechniqueThumbnail } from '../hub/thumbnails.ts';
+import { buildProceduralTreeGeometry, cloneTreePreset, TREE_PRESETS } from '../engine/treeLabEngine.ts';
 import { compileBiomechanicalAIPrompt } from '../export/promptCompiler.ts';
 import { clonePresetParams, getPresetById } from '../biomechanics/presets.ts';
 import { runAutomatedQAAudit } from '../biomechanics/qaAuditor.ts';
 
 describe('Technique Hub Registry & Store', () => {
-  it('ships with all 94 reputable industry & open-source playbooks across 13 disciplines with unique IDs', () => {
+  it('ships with all 101 reputable industry & open-source playbooks across 14 disciplines with unique IDs', () => {
     const store = new TechniqueStore();
     const list = store.getAll();
-    expect(list.length).toBe(94);
+    expect(list.length).toBe(101);
 
     // Ensure unique IDs and complete playbooks across every built-in technique
     const ids = new Set(list.map((t) => t.id));
-    expect(ids.size).toBe(94);
+    expect(ids.size).toBe(101);
     for (const t of list) {
       expect(t.principles.length, `${t.id} principles`).toBeGreaterThanOrEqual(3);
       expect(t.stages.length, `${t.id} stages`).toBeGreaterThanOrEqual(2);
@@ -25,7 +26,7 @@ describe('Technique Hub Registry & Store', () => {
 
     // Ensure every discipline category is populated
     const categories = Object.keys(CATEGORY_LABELS);
-    expect(categories.length).toBe(13);
+    expect(categories.length).toBe(14);
     for (const cat of categories) {
       expect(list.filter((t) => t.category === cat).length, `category ${cat}`).toBeGreaterThanOrEqual(3);
     }
@@ -53,6 +54,9 @@ describe('Technique Hub Registry & Store', () => {
     expect(list.some((t) => t.id === 'gh-artemnovitckii-animation-skills')).toBe(true);
     expect(list.some((t) => t.id === 'gh-effekseer-vfx')).toBe(true);
     expect(list.some((t) => t.id === 'gh-obra-superpowers')).toBe(true);
+    expect(list.some((t) => t.id === 'treelab-interactive-studio')).toBe(true);
+    expect(list.some((t) => t.id === 'gh-ex3d-treelab')).toBe(true);
+    expect(list.some((t) => t.id === 'gh-dgreenheck-ez-tree')).toBe(true);
 
     const char3d = list.find((t) => t.id === 'cheshiremew-character-3d');
     expect(char3d).toBeDefined();
@@ -133,6 +137,22 @@ describe('Technique Hub Registry & Store', () => {
     expect(inferCategory('Aseprite pixel art sprite sheet MCP')).toBe('art-illustration');
     expect(inferCategory('Remotion programmatic video and DaVinci Resolve')).toBe('video-cinematics');
     expect(inferCategory('Effekseer particle VFX and glTF-Transform pipeline')).toBe('vfx-pipeline');
+    expect(inferCategory('TreeLab procedural trees and foliage generator')).toBe('trees-foliage');
+  });
+
+  it('builds deterministic game-ready 3D procedural trees across all 6 TreeLab species', () => {
+    expect(TREE_PRESETS.length).toBe(6);
+    for (const preset of TREE_PRESETS) {
+      const a = buildProceduralTreeGeometry(cloneTreePreset(preset.id));
+      const b = buildProceduralTreeGeometry(cloneTreePreset(preset.id));
+      expect(a.stats.branchCount, preset.id).toBeGreaterThanOrEqual(5);
+      expect(a.stats.triangleCount, preset.id).toBeGreaterThan(200);
+      expect(a.stats.drawCalls, preset.id).toBe(2);
+      expect(a.stats.heightM, preset.id).toBeGreaterThan(1.5);
+      // Deterministic same-seed output
+      expect(a.stats.triangleCount).toBe(b.stats.triangleCount);
+      expect(a.stats.branchCount).toBe(b.stats.branchCount);
+    }
   });
 
   it('resolves README showcase galleries, custom GitHub banners, OpenGraph fallback, and explicit URLs', () => {

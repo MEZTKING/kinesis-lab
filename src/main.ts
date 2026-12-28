@@ -21,6 +21,14 @@ import {
   loadAndRetargetGLBFromUrl,
   SAMPLE_CHARACTER_MODELS,
 } from './engine/glbRetargeter.ts';
+import {
+  cloneTreePreset,
+  TREE_PRESETS,
+  type BarkStyle,
+  type FoliageStyle,
+  type TreeParams,
+  type TreeSpeciesId,
+} from './engine/treeLabEngine.ts';
 import { StudioViewport, type CameraPreset, type ViewportMode } from './engine/studioViewport.ts';
 import { compileBiomechanicalAIPrompt, type TargetPlatform } from './export/promptCompiler.ts';
 import {
@@ -28,6 +36,7 @@ import {
   exportBlenderPythonScript,
   exportKeyframesJSON,
   exportQAReportMarkdown,
+  exportTreeGLB,
 } from './export/exporters.ts';
 import { renderArmPhaseSVG } from './ui/phaseChart.ts';
 import { CATEGORY_LABELS } from './hub/builtinTechniques.ts';
@@ -60,6 +69,7 @@ class KinesisStudioApp {
   private refArtObjectUrl: string | null = null;
   private activeSampleModelId = 'rig';
   private userUploadedCustomGlb = false;
+  private treeParams: TreeParams = cloneTreePreset('oak');
 
   private preset: BiomechanicsPreset = BIOMECHANICS_PRESETS[0];
   private params: GaitParams = clonePresetParams(this.preset);
@@ -117,6 +127,14 @@ class KinesisStudioApp {
   private bindHubControls(): void {
     document.getElementById('btn-hub-launch')!.addEventListener('click', () => {
       this.openStudioWithTechnique(this.activeTechnique);
+    });
+
+    document.getElementById('btn-hub-treelab')!.addEventListener('click', () => {
+      const treeLabTech =
+        this.store.getById('treelab-interactive-studio') ??
+        this.store.getAll().find((t) => t.category === 'trees-foliage') ??
+        this.activeTechnique;
+      this.openStudioWithTechnique(treeLabTech);
     });
 
     document.getElementById('btn-hub-add')!.addEventListener('click', () => {
@@ -514,18 +532,27 @@ class KinesisStudioApp {
     this.renderPlaybookPanel();
     this.refreshPromptOutput();
 
-    // Open Playbook tab for modeling/refinement techniques, Biomech tab for pure animation
-    this.switchInspectorTab(tech.id === 'biomech-7-tip-locomotion' ? 'biomech' : 'playbook');
+    // Open TreeLab tab for tree playbooks, Biomech tab for pure locomotion, Playbook tab for everything else
+    if (tech.category === 'trees-foliage') {
+      this.switchInspectorTab('treelab');
+    } else if (tech.id === 'biomech-7-tip-locomotion') {
+      this.switchInspectorTab('biomech');
+    } else {
+      this.switchInspectorTab('playbook');
+    }
 
-    // Auto-select a real 3D character .glb for modeling/cleanup playbooks (unless user loaded their own .glb)
-    if (!this.userUploadedCustomGlb) {
-      const modelSelect = document.getElementById('studio-model-select') as HTMLSelectElement | null;
+    // Auto-select TreeLab 3D Tree for tree playbooks, or a real 3D character .glb for modeling/cleanup playbooks
+    const modelSelect = document.getElementById('studio-model-select') as HTMLSelectElement | null;
+    if (tech.category === 'trees-foliage') {
+      if (modelSelect) modelSelect.value = 'tree';
+      void this.selectStudioCharacterModel('tree', true);
+    } else if (!this.userUploadedCustomGlb) {
       const desiredModel =
         def.viewportMode === 'single' &&
         (tech.category === 'character-modeling' || tech.category === 'mesh-refinement')
           ? 'michelle'
           : 'rig';
-      if (this.activeSampleModelId !== desiredModel) {
+      if (this.activeSampleModelId !== desiredModel || this.viewport?.getStageSubject() === 'tree') {
         if (modelSelect) modelSelect.value = desiredModel;
         void this.selectStudioCharacterModel(desiredModel, true);
       }
@@ -549,6 +576,7 @@ class KinesisStudioApp {
 
     this.initPresetDropdown();
     this.buildSliders();
+    this.buildTreeLabControls();
     this.buildLimitsPanel();
     this.bindStudioControls();
     this.bindDragAndDrop();
@@ -944,7 +972,15 @@ class KinesisStudioApp {
 
     // Inspector Tabs
     document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => this.switchInspectorTab(btn.dataset.tab!));
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab!;
+        this.switchInspectorTab(tab);
+        if (tab === 'treelab' && this.viewport?.getStageSubject() !== 'tree') {
+          const modelSelect = document.getElementById('studio-model-select') as HTMLSelectElement;
+          modelSelect.value = 'tree';
+          void this.selectStudioCharacterModel('tree');
+        }
+      });
     });
     document.getElementById('btn-quick-export')!.addEventListener('click', () => {
       this.switchInspectorTab('export');
@@ -1038,6 +1074,11 @@ class KinesisStudioApp {
     document.getElementById('btn-export-glb')!.addEventListener('click', async () => {
       if (!this.viewport) return;
       try {
+        if (this.viewport.getStageSubject() === 'tree') {
+          await exportTreeGLB(this.viewport.getTreeExportGroup(), this.treeParams);
+          this.showToast(`Exported treelab-${this.treeParams.species}-seed${this.treeParams.seed}.glb`);
+          return;
+        }
         await exportAnimatedGLB(this.viewport.getExportRoot(), this.preset, this.params);
         this.showToast(`Exported kinesis-${this.preset.id}-biomechanical.glb`);
       } catch (err) {
@@ -1087,6 +1128,26 @@ class KinesisStudioApp {
     if (!this.viewport) return;
     this.userUploadedCustomGlb = false;
     this.activeSampleModelId = modelId;
+
+    if (modelId === 'tree') {
+      this.setViewportLayoutMode('single');
+      this.viewport.setStageSubject('tree');
+      this.rebuildTreeView();
+      document.getElementById('btn-clear-glb')!.classList.add('hidden');
+      document.getElementById('custom-rig-banner')!.classList.add('hidden');
+      if (!silent) {
+        const preset = TREE_PRESETS.find((p) => p.id === this.treeParams.species) ?? TREE_PRESETS[0];
+        this.showToast(`TreeLab active: ${preset.name} (Seed #${this.treeParams.seed})`);
+      }
+      return;
+    }
+
+    if (this.viewport.getStageSubject() === 'tree') {
+      this.viewport.setStageSubject('character');
+      this.renderQAAudit();
+      this.renderDerivedMetrics();
+    }
+
     if (modelId === 'rig') {
       this.viewport.attachCustomRig(null);
       document.getElementById('btn-clear-glb')!.classList.add('hidden');
@@ -1113,6 +1174,224 @@ class KinesisStudioApp {
       }
     } catch (err) {
       this.showToast(`Failed to load ${sample.label}: ${(err as Error).message}`);
+    }
+  }
+
+  private buildTreeLabControls(): void {
+    const speciesGrid = document.getElementById('tree-species-grid')!;
+    speciesGrid.innerHTML = TREE_PRESETS.map(
+      (p) => `
+      <button class="tree-species-btn ${p.id === this.treeParams.species ? 'active' : ''}" data-species="${p.id}" type="button">
+        <strong>${this.escapeHtml(p.name)}</strong>
+        <span>${this.escapeHtml(p.params.foliageStyle)}</span>
+      </button>`,
+    ).join('');
+
+    speciesGrid.querySelectorAll<HTMLButtonElement>('.tree-species-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sp = btn.dataset.species as TreeSpeciesId;
+        this.treeParams = cloneTreePreset(sp);
+        this.syncTreeLabInputs();
+        this.ensureTreeLabStageActive();
+        this.rebuildTreeView();
+        this.showToast(`Loaded TreeLab species: ${btn.querySelector('strong')?.textContent}`);
+      });
+    });
+
+    const woodSliders: Array<{
+      key: keyof TreeParams;
+      label: string;
+      min: number;
+      max: number;
+      step: number;
+      unit: string;
+      format?: (v: number) => string;
+    }> = [
+      { key: 'heightM', label: 'Tree Height', min: 2.5, max: 11.0, step: 0.1, unit: ' m', format: (v) => v.toFixed(1) },
+      { key: 'trunkRadiusM', label: 'Trunk Radius', min: 0.1, max: 0.6, step: 0.01, unit: ' m', format: (v) => v.toFixed(2) },
+      { key: 'rootFlare', label: 'Root Buttress Flare', min: 0, max: 1.0, step: 0.05, unit: '%', format: (v) => (v * 100).toFixed(0) },
+      { key: 'branchLevels', label: 'Branch Recursion Levels', min: 1, max: 3, step: 1, unit: '' },
+      { key: 'branchDensity', label: 'Branch Density', min: 2, max: 7, step: 1, unit: '' },
+      { key: 'branchAngleDeg', label: 'Branch Split Angle', min: 18, max: 78, step: 1, unit: '°' },
+      { key: 'gnarliness', label: 'Organic Gnarliness', min: 0, max: 0.9, step: 0.02, unit: '%', format: (v) => (v * 100).toFixed(0) },
+      { key: 'phototropism', label: 'Sun Phototropism / Droop', min: -0.4, max: 0.8, step: 0.05, unit: '%', format: (v) => (v * 100).toFixed(0) },
+    ];
+
+    const foliageSliders: Array<{
+      key: keyof TreeParams;
+      label: string;
+      min: number;
+      max: number;
+      step: number;
+      unit: string;
+      format?: (v: number) => string;
+    }> = [
+      { key: 'foliageDensity', label: 'Foliage Cluster Density', min: 0, max: 1.6, step: 0.05, unit: '%', format: (v) => (v * 100).toFixed(0) },
+      { key: 'leafSizeM', label: 'Leaf / Sprig Size', min: 0.18, max: 0.75, step: 0.02, unit: ' m', format: (v) => v.toFixed(2) },
+      { key: 'windStrength', label: 'Live Wind Sway', min: 0, max: 1.0, step: 0.05, unit: '%', format: (v) => (v * 100).toFixed(0) },
+    ];
+
+    const mountTreeSliders = (container: HTMLElement, list: typeof woodSliders) => {
+      container.innerHTML = '';
+      for (const cfg of list) {
+        const val = Number(this.treeParams[cfg.key]);
+        const fmt = cfg.format ?? ((v: number) => `${v.toFixed(0)}`);
+        const row = document.createElement('div');
+        row.className = 'slider-field';
+        row.innerHTML = `
+          <div class="slider-meta">
+            <label for="tree-slider-${cfg.key}">${cfg.label}</label>
+            <span id="tree-val-${cfg.key}" class="slider-val">${fmt(val)}${cfg.unit}</span>
+          </div>
+          <input id="tree-slider-${cfg.key}" class="studio-range" type="range" min="${cfg.min}" max="${cfg.max}" step="${cfg.step}" value="${val}" />
+        `;
+        const input = row.querySelector('input')!;
+        const labelVal = row.querySelector(`#tree-val-${cfg.key}`)!;
+        input.addEventListener('input', () => {
+          const next = Number(input.value);
+          (this.treeParams as unknown as Record<string, number>)[cfg.key] = next;
+          labelVal.textContent = `${fmt(next)}${cfg.unit}`;
+          this.ensureTreeLabStageActive();
+          this.rebuildTreeView();
+        });
+        container.appendChild(row);
+      }
+    };
+
+    mountTreeSliders(document.getElementById('tree-wood-sliders')!, woodSliders);
+    mountTreeSliders(document.getElementById('tree-foliage-sliders')!, foliageSliders);
+
+    const seedInput = document.getElementById('tree-seed-input') as HTMLInputElement;
+    seedInput.addEventListener('change', () => {
+      const n = Math.max(1, Math.min(999999, Math.round(Number(seedInput.value) || 1)));
+      this.treeParams.seed = n;
+      seedInput.value = String(n);
+      this.ensureTreeLabStageActive();
+      this.rebuildTreeView();
+    });
+
+    document.getElementById('btn-tree-random-seed')!.addEventListener('click', () => {
+      this.treeParams.seed = Math.floor(1000 + Math.random() * 98999);
+      seedInput.value = String(this.treeParams.seed);
+      this.ensureTreeLabStageActive();
+      this.rebuildTreeView();
+      this.showToast(`Generated TreeLab Seed #${this.treeParams.seed}`);
+    });
+
+    const barkSelect = document.getElementById('tree-bark-select') as HTMLSelectElement;
+    barkSelect.addEventListener('change', () => {
+      this.treeParams.barkStyle = barkSelect.value as BarkStyle;
+      this.ensureTreeLabStageActive();
+      this.rebuildTreeView();
+    });
+
+    const foliageSelect = document.getElementById('tree-foliage-select') as HTMLSelectElement;
+    foliageSelect.addEventListener('change', () => {
+      this.treeParams.foliageStyle = foliageSelect.value as FoliageStyle;
+      this.ensureTreeLabStageActive();
+      this.rebuildTreeView();
+    });
+
+    const colorBase = document.getElementById('tree-color-base') as HTMLInputElement;
+    colorBase.addEventListener('input', () => {
+      this.treeParams.foliageColorBase = colorBase.value;
+      this.ensureTreeLabStageActive();
+      this.rebuildTreeView();
+    });
+
+    const colorTip = document.getElementById('tree-color-tip') as HTMLInputElement;
+    colorTip.addEventListener('input', () => {
+      this.treeParams.foliageColorTip = colorTip.value;
+      this.ensureTreeLabStageActive();
+      this.rebuildTreeView();
+    });
+
+    document.getElementById('btn-tree-activate')!.addEventListener('click', () => {
+      this.ensureTreeLabStageActive();
+      this.rebuildTreeView();
+    });
+
+    document.getElementById('btn-tree-export-glb')!.addEventListener('click', async () => {
+      if (!this.viewport) return;
+      this.ensureTreeLabStageActive();
+      try {
+        await exportTreeGLB(this.viewport.getTreeExportGroup(), this.treeParams);
+        this.showToast(`Exported treelab-${this.treeParams.species}-seed${this.treeParams.seed}.glb`);
+      } catch (err) {
+        this.showToast(`Tree GLB export failed: ${(err as Error).message}`);
+      }
+    });
+
+    this.syncTreeLabInputs();
+  }
+
+  private ensureTreeLabStageActive(): void {
+    if (!this.viewport || this.viewport.getStageSubject() === 'tree') return;
+    const modelSelect = document.getElementById('studio-model-select') as HTMLSelectElement | null;
+    if (modelSelect) modelSelect.value = 'tree';
+    this.activeSampleModelId = 'tree';
+    this.setViewportLayoutMode('single');
+    this.viewport.setStageSubject('tree');
+  }
+
+  private syncTreeLabInputs(): void {
+    document.querySelectorAll<HTMLButtonElement>('.tree-species-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.species === this.treeParams.species);
+    });
+    const seedInput = document.getElementById('tree-seed-input') as HTMLInputElement | null;
+    if (seedInput) seedInput.value = String(this.treeParams.seed);
+    const barkSelect = document.getElementById('tree-bark-select') as HTMLSelectElement | null;
+    if (barkSelect) barkSelect.value = this.treeParams.barkStyle;
+    const foliageSelect = document.getElementById('tree-foliage-select') as HTMLSelectElement | null;
+    if (foliageSelect) foliageSelect.value = this.treeParams.foliageStyle;
+    const cBase = document.getElementById('tree-color-base') as HTMLInputElement | null;
+    if (cBase) cBase.value = this.treeParams.foliageColorBase;
+    const cTip = document.getElementById('tree-color-tip') as HTMLInputElement | null;
+    if (cTip) cTip.value = this.treeParams.foliageColorTip;
+
+    const specs: Array<[keyof TreeParams, (v: number) => string, string]> = [
+      ['heightM', (v) => v.toFixed(1), ' m'],
+      ['trunkRadiusM', (v) => v.toFixed(2), ' m'],
+      ['rootFlare', (v) => (v * 100).toFixed(0), '%'],
+      ['branchLevels', (v) => v.toFixed(0), ''],
+      ['branchDensity', (v) => v.toFixed(0), ''],
+      ['branchAngleDeg', (v) => v.toFixed(0), '°'],
+      ['gnarliness', (v) => (v * 100).toFixed(0), '%'],
+      ['phototropism', (v) => (v * 100).toFixed(0), '%'],
+      ['foliageDensity', (v) => (v * 100).toFixed(0), '%'],
+      ['leafSizeM', (v) => v.toFixed(2), ' m'],
+      ['windStrength', (v) => (v * 100).toFixed(0), '%'],
+    ];
+    for (const [key, fmt, unit] of specs) {
+      const inp = document.getElementById(`tree-slider-${key}`) as HTMLInputElement | null;
+      const valEl = document.getElementById(`tree-val-${key}`);
+      const v = Number(this.treeParams[key]);
+      if (inp) inp.value = String(v);
+      if (valEl) valEl.textContent = `${fmt(v)}${unit}`;
+    }
+  }
+
+  private rebuildTreeView(): void {
+    if (!this.viewport) return;
+    const stats = this.viewport.updateTree(this.treeParams);
+    const preset = TREE_PRESETS.find((p) => p.id === this.treeParams.species) ?? TREE_PRESETS[0];
+
+    const statsEl = document.getElementById('tree-stats-bar');
+    if (statsEl) {
+      statsEl.innerHTML = `
+        <span><strong>${stats.heightM.toFixed(1)}m</strong> H</span>
+        <span><strong>${stats.canopySpreadM.toFixed(1)}m</strong> Spread</span>
+        <span><strong>${stats.branchCount}</strong> Branches</span>
+        <span><strong>${stats.triangleCount.toLocaleString()}</strong> Tris</span>
+        <span><strong>${stats.drawCalls}</strong> Draws</span>
+      `;
+    }
+
+    if (this.viewport.getStageSubject() === 'tree') {
+      document.getElementById('hud-right-label')!.textContent = `TREELAB · ${preset.name.toUpperCase()} · SEED #${this.treeParams.seed}`;
+      document.getElementById('hud-proper-score')!.textContent = `${stats.drawCalls} DRAWS`;
+      document.getElementById('hud-proper-telemetry')!.textContent =
+        `${stats.heightM.toFixed(1)} m tall · ${stats.canopySpreadM.toFixed(1)} m crown · ${stats.branchCount} branches · ${stats.triangleCount.toLocaleString()} tris`;
     }
   }
 

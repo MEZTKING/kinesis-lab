@@ -1733,6 +1733,10 @@ input[type='range'].studio-range::-moz-range-thumb {
   color: #34d399;
 }
 
+.tech-cat-badge.trees-foliage {
+  color: #84cc16;
+}
+
 .tech-source-link {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -2025,6 +2029,111 @@ input[type='range'].studio-range::-moz-range-thumb {
 .inspector-tabs.tabs-5 .tab-btn {
   font-size: 11px;
   padding: 10px 3px;
+}
+
+.inspector-tabs.tabs-6 {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.inspector-tabs.tabs-6 .tab-btn {
+  font-size: 10.5px;
+  padding: 10px 2px;
+}
+
+/* TreeLab Inspector Controls */
+.tree-species-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.tree-species-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 9px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.tree-species-btn strong {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.tree-species-btn span {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.tree-species-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
+}
+
+.tree-species-btn.active {
+  border-color: #84cc16;
+  background: rgba(132, 204, 22, 0.1);
+}
+
+.tree-species-btn.active span {
+  color: #a3e635;
+}
+
+.tree-export-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.tree-seed-row {
+  display: grid;
+  grid-template-columns: auto 84px 1fr;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.tree-foliage-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.color-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.color-chip input[type='color'] {
+  width: 18px;
+  height: 18px;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 .ref-art-layer {

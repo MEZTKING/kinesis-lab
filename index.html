@@ -51,6 +51,7 @@
           <button id="btn-hub-import-json" class="btn-ghost" type="button">Import JSON</button>
           <button id="btn-hub-export-json" class="btn-ghost" type="button">Export Pack</button>
           <button id="btn-hub-restore" class="btn-ghost hidden" type="button">Restore Hidden</button>
+          <button id="btn-hub-treelab" class="btn-secondary" type="button" title="Launch the interactive 3D TreeLab procedural tree generator">TreeLab 3D</button>
           <button id="btn-hub-add" class="btn-secondary" type="button">+ Add Technique</button>
           <button id="btn-hub-launch" class="btn-primary" type="button">Open Studio →</button>
         </div>
@@ -75,6 +76,7 @@
           <div class="hub-filters" role="group" aria-label="Category filter">
             <button class="filter-pill active" data-cat="all" type="button">All</button>
             <button class="filter-pill" data-cat="character-modeling" type="button">3D Modeling</button>
+            <button class="filter-pill" data-cat="trees-foliage" type="button">Trees &amp; Foliage</button>
             <button class="filter-pill" data-cat="animation" type="button">Animation Design</button>
             <button class="filter-pill" data-cat="ui-ux" type="button">UI / UX &amp; HUD</button>
             <button class="filter-pill" data-cat="sound-audio" type="button">Sound &amp; Audio</button>
@@ -143,6 +145,7 @@
                 <span>Category</span>
                 <select id="form-tech-category" class="studio-select full-width">
                   <option value="character-modeling">3D Modeling</option>
+                  <option value="trees-foliage">Trees &amp; Foliage</option>
                   <option value="animation">Animation Design</option>
                   <option value="ui-ux">UI / UX &amp; HUD</option>
                   <option value="sound-audio">Sound &amp; Audio</option>
@@ -319,8 +322,9 @@
 
           <label class="select-wrap" for="studio-model-select">
             <span class="sr-only">3D Character Model</span>
-            <select id="studio-model-select" class="studio-select topbar-model-select" title="Switch between Biomechanical Rig and bundled 3D .GLB characters">
+            <select id="studio-model-select" class="studio-select topbar-model-select" title="Switch between Biomechanical Rig, 3D Characters, and TreeLab 3D Tree">
               <option value="rig">Rig · Mannequin</option>
+              <option value="tree">TreeLab · 3D Tree</option>
               <option value="michelle">3D · Michelle (.GLB)</option>
               <option value="xbot">3D · Xbot (.GLB)</option>
               <option value="soldier">3D · Soldier (.GLB)</option>
@@ -398,9 +402,12 @@
 
         <!-- Right Studio Inspector -->
         <aside class="studio-inspector" aria-label="Playbook, Biomechanical Controls, and QA Diagnostics">
-          <nav class="inspector-tabs tabs-5" role="tablist">
+          <nav class="inspector-tabs tabs-6" role="tablist">
             <button id="tab-playbook" class="tab-btn" role="tab" aria-selected="false" data-tab="playbook" type="button">
               Playbook
+            </button>
+            <button id="tab-treelab" class="tab-btn" role="tab" aria-selected="false" data-tab="treelab" type="button">
+              TreeLab
             </button>
             <button id="tab-biomech" class="tab-btn active" role="tab" aria-selected="true" data-tab="biomech" type="button">
               Biomech
@@ -456,6 +463,67 @@
                   <span>Review Gate Checklist</span>
                 </div>
                 <div id="playbook-checklist" class="playbook-checklist"></div>
+              </section>
+            </div>
+
+            <!-- TAB 0B: INTERACTIVE 3D TREELAB GENERATOR -->
+            <div id="panel-treelab" class="inspector-panel" role="tabpanel">
+              <section class="inspector-section">
+                <div class="section-header static">
+                  <span class="tip-tag">TREE</span>
+                  <span>Botanical Species Presets</span>
+                  <button id="btn-tree-random-seed" class="link-btn" type="button">Randomize</button>
+                </div>
+                <div id="tree-species-grid" class="tree-species-grid"></div>
+                <div id="tree-stats-bar" class="derived-metrics mono"></div>
+                <div class="tree-export-row">
+                  <button id="btn-tree-activate" class="btn-secondary compact-btn" type="button">Show 3D Tree</button>
+                  <button id="btn-tree-export-glb" class="btn-primary compact-btn" type="button">Export Tree .GLB</button>
+                </div>
+              </section>
+
+              <section class="inspector-section">
+                <div class="section-header static">
+                  <span class="tip-tag">01</span>
+                  <span>Trunk, Roots &amp; Branching</span>
+                </div>
+                <div class="tree-seed-row">
+                  <label for="tree-seed-input" class="mono">SEED</label>
+                  <input id="tree-seed-input" class="studio-input mono" type="number" min="1" max="999999" value="1042" />
+                  <select id="tree-bark-select" class="studio-select">
+                    <option value="oak">Oak Bark</option>
+                    <option value="pine">Pine Bark</option>
+                    <option value="birch">Birch Bark</option>
+                    <option value="sakura">Sakura Bark</option>
+                    <option value="dark">Dark Bonsai Bark</option>
+                  </select>
+                </div>
+                <div id="tree-wood-sliders" class="control-stack"></div>
+              </section>
+
+              <section class="inspector-section">
+                <div class="section-header static">
+                  <span class="tip-tag">02</span>
+                  <span>Canopy Foliage &amp; Wind</span>
+                </div>
+                <div class="tree-foliage-row">
+                  <select id="tree-foliage-select" class="studio-select">
+                    <option value="broadleaf">Broadleaf Crown</option>
+                    <option value="conifer">Conifer Needles</option>
+                    <option value="blossom">Sakura Blossom</option>
+                    <option value="weeping">Weeping Drape</option>
+                    <option value="bare">Bare / Winter</option>
+                  </select>
+                  <label class="color-chip" title="Interior shadow leaf color">
+                    <span>Base</span>
+                    <input id="tree-color-base" type="color" value="#264f2c" />
+                  </label>
+                  <label class="color-chip" title="Sunlit outer tip leaf color">
+                    <span>Tip</span>
+                    <input id="tree-color-tip" type="color" value="#689f38" />
+                  </label>
+                </div>
+                <div id="tree-foliage-sliders" class="control-stack"></div>
               </section>
             </div>
 

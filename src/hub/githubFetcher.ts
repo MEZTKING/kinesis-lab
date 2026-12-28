@@ -97,6 +97,9 @@ export function extractTechniquesFromMarkdown(markdown: string): {
 
 export function inferCategory(text: string): TechniqueCategory {
   const lower = text.toLowerCase();
+  if (/treelab|ez-tree|tree-gen|modular_tree|treesketchnet|foliage|botanical|procedural tree|sapling/.test(lower)) {
+    return 'trees-foliage';
+  }
   if (/ui\/?ux|figma|frontend[- ]design|design system|antislop|impeccable|tailwind|hud\b/.test(lower)) {
     return 'ui-ux';
   }

@@ -227,6 +227,36 @@ export const REPO_SHOWCASE_MEDIA: Record<string, ShowcaseMediaItem[]> = {
       label: 'Effekseer Real-Time VFX',
     },
   ],
+  'ex3d/treelab': [
+    {
+      url: 'https://raw.githubusercontent.com/EX3D/treelab/HEAD/media/film1.webp',
+      label: 'Procedural Trees',
+    },
+    {
+      url: 'https://raw.githubusercontent.com/EX3D/treelab/HEAD/media/film2.webp',
+      label: 'Palms & Impostors',
+    },
+  ],
+  'dgreenheck/ez-tree': [
+    {
+      url: 'https://github.com/user-attachments/assets/cb5f5edd-3e1b-453d-925f-734965126b17',
+      label: 'EZ-Tree WebGL Studio',
+    },
+  ],
+  'unibas3d/treesketchnet': [
+    {
+      url: 'https://raw.githubusercontent.com/Unibas3D/TreeSketchNet/HEAD/imgs/teaser_efficientnet_2.png',
+      label: 'Sketch-to-3D Trees',
+    },
+    {
+      url: 'https://raw.githubusercontent.com/Unibas3D/TreeSketchNet/HEAD/imgs/sapling_addon_1.png',
+      label: 'Oak Sapling',
+    },
+    {
+      url: 'https://raw.githubusercontent.com/Unibas3D/TreeSketchNet/HEAD/imgs/sapling_addon_2.png',
+      label: 'Conifer Sapling',
+    },
+  ],
 };
 
 /**

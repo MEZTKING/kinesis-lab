@@ -3,6 +3,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { computeCycleMetrics, evaluateLocomotionPose } from '../biomechanics/locomotionSolver.ts';
 import { runAutomatedQAAudit } from '../biomechanics/qaAuditor.ts';
 import type { BiomechanicsPreset, GaitParams, QAAuditReport } from '../biomechanics/types.ts';
+import type { TreeParams } from '../engine/treeLabEngine.ts';
 
 function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -137,6 +138,32 @@ export async function exportAnimatedGLB(
 
   const blob = new Blob([arrayBuffer], { type: 'model/gltf-binary' });
   triggerDownload(blob, `kinesis-${preset.id}-biomechanical.glb`);
+}
+
+/**
+ * Exports a procedurally generated 3D tree from TreeLab as a clean 2-draw-call binary .glb
+ * (Bark mesh + vertex-colored Foliage mesh, standing grounded on y = 0 in meters).
+ */
+export async function exportTreeGLB(treeGroup: THREE.Group, params: TreeParams): Promise<void> {
+  const exporter = new GLTFExporter();
+  const arrayBuffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+    exporter.parse(
+      treeGroup,
+      (result) => {
+        if (result instanceof ArrayBuffer) {
+          resolve(result);
+        } else {
+          const enc = new TextEncoder().encode(JSON.stringify(result));
+          resolve(enc.buffer);
+        }
+      },
+      (err) => reject(err),
+      { binary: true },
+    );
+  });
+
+  const blob = new Blob([arrayBuffer], { type: 'model/gltf-binary' });
+  triggerDownload(blob, `treelab-${params.species}-seed${params.seed}.glb`);
 }
 
 /**
