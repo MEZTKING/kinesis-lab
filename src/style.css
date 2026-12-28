@@ -85,13 +85,23 @@ body {
 .studio-topbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
   padding: 0 12px;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-hairline);
   z-index: 20;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.studio-topbar::-webkit-scrollbar {
+  display: none;
+}
+
+.topbar-actions {
+  margin-left: auto;
 }
 
 .topbar-brand {
@@ -136,13 +146,13 @@ body {
 }
 
 .topbar-preset-select {
-  max-width: 175px;
+  max-width: 155px;
   text-overflow: ellipsis;
 }
 
 .topbar-model-select {
-  max-width: 150px;
-  padding: 5px 24px 5px 8px;
+  max-width: 136px;
+  padding: 5px 22px 5px 8px;
   font-size: 11.5px;
   text-overflow: ellipsis;
 }
