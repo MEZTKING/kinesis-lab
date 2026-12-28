@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kinesis Lab — 3D Biomechanical Animation Studio</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='5' fill='%2316191f'/%3E%3Ccircle cx='12' cy='5.5' r='2.4' fill='%23eef0f3'/%3E%3Cpath d='M12 8.5V14M12 10.2L6.8 12.6M12 10.2L17.2 8.8M12 14L8.5 19.5M12 14L15.8 19' stroke='%2338bdf8' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='8.5' cy='19.5' r='1.8' fill='%2322c55e'/%3E%3C/svg%3E"
+    />
+    <meta
+      name="description"
+      content="Interactive 3D biomechanical animation studio solving AI 3D locomotion failures: research briefs, gait parameters, anatomical joint limits, hybrid IK/FK legs, pelvis-torso counter-rotation, arm phase follow-through, and automated QA checks."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app" class="studio-shell">
+      <!-- Top Studio Header Bar -->
+      <header class="studio-topbar">
+        <div class="topbar-brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <circle cx="10" cy="4" r="2.2" fill="#eef0f3" />
+              <path
+                d="M10 6.8V11.8M10 8.5L5.2 10.6M10 8.5L14.8 7.2M10 11.8L6.8 17M10 11.8L13.8 16.5"
+                stroke="#38bdf8"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <circle cx="6.8" cy="17" r="1.5" fill="#22c55e" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1>KINESIS LAB</h1>
+            <span class="brand-sub">3D Biomechanics</span>
+          </div>
+        </div>
+
+        <div class="topbar-group">
+          <div class="segmented-control" role="group" aria-label="Viewport layout mode">
+            <button id="btn-mode-split" class="seg-btn active" type="button">
+              Split
+            </button>
+            <button id="btn-mode-single" class="seg-btn" type="button">
+              Single
+            </button>
+          </div>
+
+          <label class="select-wrap" for="preset-select">
+            <span class="sr-only">Movement preset</span>
+            <select id="preset-select" class="studio-select topbar-preset-select"></select>
+          </label>
+        </div>
+
+        <div class="topbar-group topbar-cameras">
+          <span class="group-label">CAM</span>
+          <div class="segmented-control compact" role="group" aria-label="Camera presets">
+            <button class="seg-btn cam-btn active" data-cam="three-quarter" type="button">3/4</button>
+            <button class="seg-btn cam-btn" data-cam="side" type="button">Side</button>
+            <button class="seg-btn cam-btn" data-cam="front" type="button">Front</button>
+            <button class="seg-btn cam-btn" data-cam="top" type="button">Top</button>
+            <button class="seg-btn cam-btn" data-cam="hands" type="button">Hands</button>
+          </div>
+        </div>
+
+        <div class="topbar-group topbar-actions">
+          <div class="overlay-toggles" role="group" aria-label="Viewport diagnostic overlays">
+            <button id="toggle-contacts" class="chip-toggle active" type="button" title="Toggle Foot IK Contact Rings">
+              IK
+            </button>
+            <button id="toggle-com" class="chip-toggle active" type="button" title="Toggle Center of Mass & Gaze Ray">
+              CoM
+            </button>
+            <button id="toggle-trails" class="chip-toggle" type="button" title="Toggle Ankle, Wrist & Head Motion Trails">
+              Trails
+            </button>
+            <button id="toggle-skeleton" class="chip-toggle" type="button" title="Toggle Skeleton X-Ray View">
+              X-Ray
+            </button>
+          </div>
+
+          <input id="glb-file-input" type="file" accept=".glb,.gltf" hidden />
+          <button id="btn-import-glb" class="btn-secondary" type="button" title="Load and retarget a custom .glb/.gltf rigged character">
+            Import GLB
+          </button>
+          <button id="btn-clear-glb" class="btn-ghost hidden" type="button" title="Switch back to built-in studio mannequin">
+            Reset Rig
+          </button>
+          <button id="btn-quick-export" class="btn-primary" type="button" title="Open AI Prompt Spec & Export panel">
+            Export / AI Spec
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Studio Workspace -->
+      <main class="studio-workspace">
+        <!-- 3D Viewport Stage -->
+        <section id="viewport-stage" class="viewport-stage" aria-label="3D Animation Viewport">
+          <div id="canvas-mount" class="canvas-mount"></div>
+
+          <!-- Split Divider & HUD Overlays -->
+          <div id="split-divider" class="split-divider" aria-hidden="true"></div>
+
+          <div id="hud-left" class="viewport-hud hud-left">
+            <div class="hud-title-row">
+              <span class="hud-dot fail"></span>
+              <span class="hud-label">LEFT · BAD PROMPT (NAIVE FK)</span>
+              <span id="hud-naive-score" class="hud-score fail">0/100</span>
+            </div>
+            <div id="hud-naive-tags" class="hud-subline">
+              Unclamped wrists · Foot sliding · Zero counter-twist · Loop snap
+            </div>
+          </div>
+
+          <div id="hud-right" class="viewport-hud hud-right">
+            <div class="hud-title-row">
+              <span id="hud-proper-dot" class="hud-dot pass"></span>
+              <span id="hud-right-label" class="hud-label">RIGHT · PROPER SETUP (7-TIP PIPELINE)</span>
+              <span id="hud-proper-score" class="hud-score pass">100/100</span>
+            </div>
+            <div id="hud-proper-telemetry" class="hud-subline mono">
+              1.29 m/s (4.6 km/h) · 112 SPM · Duty 62% · IK Stance Locked
+            </div>
+          </div>
+
+          <div id="custom-rig-banner" class="custom-rig-banner hidden">
+            <span id="custom-rig-name"></span>
+            <span id="custom-rig-bones" class="mono"></span>
+          </div>
+
+          <div id="dropzone-overlay" class="dropzone-overlay hidden">
+            <div class="dropzone-card">
+              <strong>Drop .GLB or .GLTF Rigged Character</strong>
+              <span>Auto-normalizes scale and retargets Mixamo / VRM / standard humanoid bones</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Studio Inspector -->
+        <aside class="studio-inspector" aria-label="Biomechanical Controls and QA Diagnostics">
+          <nav class="inspector-tabs" role="tablist">
+            <button id="tab-biomech" class="tab-btn active" role="tab" aria-selected="true" data-tab="biomech" type="button">
+              Biomech
+            </button>
+            <button id="tab-limits" class="tab-btn" role="tab" aria-selected="false" data-tab="limits" type="button">
+              Limits
+            </button>
+            <button id="tab-qa" class="tab-btn" role="tab" aria-selected="false" data-tab="qa" type="button">
+              QA Audit <span id="tab-qa-badge" class="tab-badge pass">100</span>
+            </button>
+            <button id="tab-export" class="tab-btn" role="tab" aria-selected="false" data-tab="export" type="button">
+              AI Spec
+            </button>
+          </nav>
+
+          <div class="inspector-scroll">
+            <!-- TAB 1: BIOMECHANICS (TIPS 1, 2, 4, 5, 6) -->
+            <div id="panel-biomech" class="inspector-panel active" role="tabpanel">
+              <!-- Tip 1: Locomotion Research Brief -->
+              <details class="inspector-section brief-section" open>
+                <summary class="section-header">
+                  <span class="tip-tag">01</span>
+                  <span>Biomechanics Research Brief</span>
+                </summary>
+                <div id="research-brief-body" class="brief-body"></div>
+              </details>
+
+              <!-- Tip 2: Gait Parameters -->
+              <section class="inspector-section">
+                <div class="section-header static">
+                  <span class="tip-tag">02</span>
+                  <span>Gait Parameters</span>
+                  <button id="btn-reset-preset" class="link-btn" type="button">Reset Preset</button>
+                </div>
+                <div id="gait-derived-bar" class="derived-metrics mono"></div>
+                <div id="gait-sliders" class="control-stack"></div>
+              </section>
+
+              <!-- Tip 4: Hybrid Foot-Plant IK + Hip-Driven FK -->
+              <section class="inspector-section">
+                <div class="section-header static">
+                  <span class="tip-tag">04</span>
+                  <span>Hybrid Leg Solver (IK Stance / FK Swing)</span>
+                </div>
+                <div class="toggle-row">
+                  <div>
+                    <div class="toggle-title">Foot-Planting 2-Bone IK</div>
+                    <div class="toggle-desc">Locks stance foot on y = 0; hip-driven FK drives swing recovery</div>
+                  </div>
+                  <label class="switch">
+                    <input id="ctrl-use-ik" type="checkbox" checked />
+                    <span class="switch-track"></span>
+                  </label>
+                </div>
+                <div id="ik-sliders" class="control-stack"></div>
+              </section>
+
+              <!-- Tip 5: Pelvis-Torso Counter-Rotation & Head Stabilization -->
+              <section class="inspector-section">
+                <div class="section-header static">
+                  <span class="tip-tag">05</span>
+                  <span>Pelvis–Torso Coupling &amp; Head Gaze</span>
+                </div>
+                <div id="spine-sliders" class="control-stack"></div>
+              </section>
+
+              <!-- Tip 6: Arm Kinetic Chain Timing Offsets -->
+              <section class="inspector-section">
+                <div class="section-header static">
+                  <span class="tip-tag">06</span>
+                  <span>Arm Follow-Through &amp; Timing Offsets</span>
+                </div>
+                <div class="phase-chart-box">
+                  <div class="phase-legend">
+                    <span><i class="leg-dot cyan"></i>Shoulder 0°</span>
+                    <span><i class="leg-dot green"></i>Elbow Lag</span>
+                    <span><i class="leg-dot amber"></i>Wrist Lag</span>
+                  </div>
+                  <div id="arm-phase-chart"></div>
+                </div>
+                <div id="arm-sliders" class="control-stack"></div>
+              </section>
+            </div>
+
+            <!-- TAB 2: ANATOMICAL LIMITS (TIP 3) -->
+            <div id="panel-limits" class="inspector-panel" role="tabpanel">
+              <section class="inspector-section">
+                <div class="section-header static">
+                  <span class="tip-tag">03</span>
+                  <span>Anatomical ROM Constraints</span>
+                </div>
+                <div class="toggle-row">
+                  <div>
+                    <div class="toggle-title">Enforce Joint Clamping</div>
+                    <div class="toggle-desc">Disable to inspect broken wrists &amp; hyperextension breaches</div>
+                  </div>
+                  <label class="switch">
+                    <input id="ctrl-limits-enabled" type="checkbox" checked />
+                    <span class="switch-track"></span>
+                  </label>
+                </div>
+                <div id="limits-list" class="limits-stack"></div>
+              </section>
+            </div>
+
+            <!-- TAB 3: AUTOMATED QA AUDIT (TIP 7) -->
+            <div id="panel-qa" class="inspector-panel" role="tabpanel">
+              <section class="inspector-section">
+                <div class="section-header static">
+                  <span class="tip-tag">07</span>
+                  <span>Automated Full-Cycle QA Checks</span>
+                  <button id="btn-rerun-qa" class="link-btn" type="button">Re-Run</button>
+                </div>
+
+                <div class="qa-compare-strip">
+                  <div class="qa-score-box naive">
+                    <span class="qa-box-label">Left · Bad Prompt</span>
+                    <strong id="qa-naive-score-big" class="mono">0 / 100</strong>
+                  </div>
+                  <div class="qa-score-box proper">
+                    <span class="qa-box-label">Right · Proper Setup</span>
+                    <strong id="qa-proper-score-big" class="mono">100 / 100</strong>
+                  </div>
+                </div>
+
+                <div id="qa-checks-list" class="qa-checks-list"></div>
+              </section>
+            </div>
+
+            <!-- TAB 4: AI PROMPT COMPILER & EXPORTS -->
+            <div id="panel-export" class="inspector-panel" role="tabpanel">
+              <section class="inspector-section">
+                <div class="section-header static">
+                  <span class="tip-tag">AI</span>
+                  <span>7-Tip AI Animation Prompt Compiler</span>
+                </div>
+                <p class="section-copy">
+                  Paste this structured biomechanical spec into Astra, Opus, Neon, Fable, or your animation pipeline so the model researches gait mechanics, enforces joint limits, and validates loop checks before baking keyframes.
+                </p>
+                <div class="platform-row">
+                  <label class="select-wrap full" for="prompt-platform">
+                    <select id="prompt-platform" class="studio-select">
+                      <option value="generic-ai">Target: Universal AI 3D Pipeline</option>
+                      <option value="threejs">Target: Three.js / WebGL AnimationClip</option>
+                      <option value="blender">Target: Blender 4.x Python (bpy)</option>
+                      <option value="unity-unreal">Target: Unity Humanoid / Unreal Control Rig</option>
+                    </select>
+                  </label>
+                  <button id="btn-copy-prompt" class="btn-primary" type="button">Copy Prompt</button>
+                </div>
+                <textarea id="ai-prompt-output" class="prompt-textarea mono" readonly spellcheck="false"></textarea>
+              </section>
+
+              <section class="inspector-section">
+                <div class="section-header static">
+                  <span class="tip-tag">IO</span>
+                  <span>Studio Exports</span>
+                </div>
+                <div class="export-grid">
+                  <button id="btn-export-glb" class="export-card" type="button">
+                    <strong>Animated .GLB</strong>
+                    <span>Baked 60 fps looping glTF 2.0 rig</span>
+                  </button>
+                  <button id="btn-export-json" class="export-card" type="button">
+                    <strong>Keyframes .JSON</strong>
+                    <span>Params, brief, QA report &amp; tracks</span>
+                  </button>
+                  <button id="btn-export-blender" class="export-card" type="button">
+                    <strong>Blender .PY</strong>
+                    <span>LIMIT_ROTATION &amp; cyclic keyframes</span>
+                  </button>
+                  <button id="btn-export-qa-md" class="export-card" type="button">
+                    <strong>QA Audit .MD</strong>
+                    <span>Naive vs Proper verification report</span>
+                  </button>
+                </div>
+              </section>
+            </div>
+          </div>
+        </aside>
+      </main>
+
+      <!-- Bottom Playback & Gait Phase Timeline -->
+      <footer class="studio-timeline" aria-label="Animation Playback and Gait Phase Timeline">
+        <div class="transport-controls">
+          <button id="btn-play-pause" class="transport-btn primary" type="button" title="Play / Pause (Space)">
+            Pause
+          </button>
+          <button id="btn-step-back" class="transport-btn" type="button" title="Step back 1 frame">
+            −1f
+          </button>
+          <button id="btn-step-fwd" class="transport-btn" type="button" title="Step forward 1 frame">
+            +1f
+          </button>
+          <div class="segmented-control compact" role="group" aria-label="Playback speed">
+            <button class="seg-btn speed-btn" data-speed="0.25" type="button">0.25×</button>
+            <button class="seg-btn speed-btn" data-speed="0.5" type="button">0.5×</button>
+            <button class="seg-btn speed-btn active" data-speed="1" type="button">1×</button>
+            <button class="seg-btn speed-btn" data-speed="1.5" type="button">1.5×</button>
+          </div>
+          <div class="phase-readout mono">
+            <span id="phase-percent">00.0%</span>
+            <span id="phase-frame" class="muted">F00 / 60</span>
+          </div>
+        </div>
+
+        <div class="timeline-track-area">
+          <div class="gait-tracks">
+            <div class="gait-track-row">
+              <span class="track-label mono">L FOOT</span>
+              <div id="track-left-foot" class="track-bar-wrap"></div>
+            </div>
+            <div class="gait-track-row">
+              <span class="track-label mono">R FOOT</span>
+              <div id="track-right-foot" class="track-bar-wrap"></div>
+            </div>
+          </div>
+          <div id="timeline-qa-markers" class="timeline-qa-markers"></div>
+          <input
+            id="phase-scrubber"
+            class="phase-scrubber"
+            type="range"
+            min="0"
+            max="1000"
+            value="0"
+            aria-label="Gait cycle phase scrubber"
+          />
+          <div id="timeline-playhead" class="timeline-playhead" aria-hidden="true"></div>
+        </div>
+      </footer>
+
+      <div id="toast" class="studio-toast hidden" role="status" aria-live="polite"></div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
